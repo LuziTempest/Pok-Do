@@ -1,0 +1,341 @@
+import { getContext, setContext } from 'svelte';
+import { CREATURES, creatureOf, GROW_AT, type Creature } from './creatures.ts';
+import { addDays, localNow, type Now } from './dates.ts';
+import { expand, mainList, SELF, stateKey, type StateMap } from './engine.ts';
+import { setSound, sfx } from './sfx.ts';
+import type { Category, Manual, OccState, Occurrence, SessionUser, Settings, Status, Todo, TodoInput } from './types.ts';
+
+interface Bundle {
+	todos: Todo[];
+	states: OccState[];
+	categories: Category[];
+}
+export interface Toast {
+	id: number;
+	text: string;
+	kind: 'ok' | 'error' | 'win';
+}
+export interface Encounter {
+	mode: 'appear' | 'catch' | 'grow';
+	row: number;
+	grown: boolean;
+	name: string;
+	before: string;
+	title: string;
+}
+export interface Ring {
+	o: Occurrence;
+	time: string;
+}
+
+async function api<T>(path: string, method = 'GET', data?: unknown): Promise<T> {
+	let res: Response;
+	try {
+		res = await fetch(path, { method, headers: { accept: 'application/json', ...(data === undefined ? {} : { 'content-type': 'application/json' }) }, body: data === undefined ? undefined : JSON.stringify(data) });
+	} catch {
+		throw new Error('Tidak bisa terhubung. Periksa internet kamu, lalu coba lagi.');
+	}
+	const out = await res.json().catch(() => ({}));
+	if (res.status === 401) location.href = '/?keluar';
+	if (!res.ok) throw new Error(out.message ?? 'Terjadi kesalahan di server. Coba lagi.');
+	return out as T;
+}
+
+export class AppStore {
+	user = $state<SessionUser>()!;
+	todos = $state.raw<Todo[]>([]);
+	states = $state.raw<StateMap>({});
+	categories = $state.raw<Category[]>([]);
+	now = $state.raw<Now>(localNow());
+	toasts = $state<Toast[]>([]);
+	ring = $state.raw<Ring | null>(null);
+	encounter = $state.raw<Encounter | null>(null);
+	/** Form yang sedang terbuka: todo yang diubah, atau tanggal awal untuk yang baru */
+	editing = $state.raw<{ todo?: Todo; date?: string } | null>(null);
+	sheets: boolean;
+	syncState = $state<'idle' | 'waiting' | 'busy' | 'error'>('idle');
+	syncError = $state('');
+
+	settings = $derived(this.user.settings);
+	cats = $derived(new Map(this.categories.map((c) => [c.id, c])));
+	list = $derived(mainList(this.todos, this.states, this.now));
+	/** Seluruh riwayat sejak tugas pertama sampai hari ini, untuk laporan */
+	history = $derived.by(() => {
+		const first = this.todos.reduce((a, t) => (t.date < a ? t.date : a), this.now.date);
+		return expand(this.todos, this.states, first, this.now.date, this.now);
+	});
+	/** Buku makhluk: berapa tugas selesai untuk tiap makhluk */
+	dex = $derived.by(() => {
+		const count = new Map<number, number>();
+		for (const o of this.history) {
+			if (o.status !== 'done') continue;
+			const row = this.creature(o.todo).row;
+			count.set(row, (count.get(row) ?? 0) + 1);
+		}
+		return CREATURES.map((creature) => ({ creature, count: count.get(creature.row) ?? 0, grown: (count.get(creature.row) ?? 0) >= GROW_AT }));
+	});
+	xp = $derived(
+		Object.values(this.states).reduce((sum, s) => sum + (s.completedAt ? 20 : 0) + s.done.filter((d) => d !== SELF).length * 5, 0)
+	);
+	level = $derived(Math.floor(Math.sqrt(this.xp / 40)) + 1);
+	levelProgress = $derived.by(() => {
+		const from = 40 * (this.level - 1) ** 2, to = 40 * this.level ** 2;
+		return { have: this.xp - from, need: to - from };
+	});
+
+	#queue: Promise<unknown> = Promise.resolve();
+	#pending = 0;
+	#syncTimer: ReturnType<typeof setTimeout> | undefined;
+	#lastCheck = `${this.now.date}T${this.now.time}`;
+	#snoozed: { at: string; ring: Ring }[] = [];
+	#loadedAt = Date.now();
+	#toastId = 0;
+
+	constructor(data: Bundle & { user: SessionUser; sheets: boolean }) {
+		this.user = data.user;
+		this.sheets = data.sheets;
+		this.#take(data);
+		setSound(data.user.settings.sound);
+	}
+
+	#take(b: Bundle) {
+		this.todos = b.todos;
+		this.categories = b.categories;
+		this.states = Object.fromEntries(b.states.map((s) => [stateKey(s.todoId, s.occ), s]));
+		this.#loadedAt = Date.now();
+	}
+
+	/** Penulisan dijalankan berurutan supaya klik cepat tidak saling menimpa. */
+	#write<T>(fn: () => Promise<T>): Promise<T> {
+		this.#pending++;
+		const p = this.#queue.then(fn);
+		this.#queue = p.catch(() => {}).finally(() => this.#pending--);
+		return p;
+	}
+
+	creature = (todo: Todo): Creature => creatureOf(this.cats.get(todo.categoryId ?? ''));
+
+	#encounterTimer: ReturnType<typeof setTimeout> | undefined;
+	meet(mode: Encounter['mode'], todo: Todo) {
+		const { creature: c, grown } = this.dex[this.creature(todo).row];
+		clearTimeout(this.#encounterTimer);
+		this.encounter = { mode, row: c.row, grown, name: grown ? c.grown : c.name, before: c.name, title: todo.title };
+		this.#encounterTimer = setTimeout(() => (this.encounter = null), mode === 'appear' ? 3000 : 2600);
+	}
+
+	toast(text: string, kind: Toast['kind'] = 'ok') {
+		const id = ++this.#toastId;
+		this.toasts.push({ id, text, kind });
+		setTimeout(() => (this.toasts = this.toasts.filter((t) => t.id !== id)), kind === 'error' ? 6000 : 3200);
+	}
+	fail(e: unknown) {
+		sfx('error');
+		this.toast(e instanceof Error ? e.message : 'Terjadi kesalahan.', 'error');
+	}
+
+	// -------------------------------------------------------------- waktu
+
+	tick() {
+		const now = localNow();
+		if (now.time !== this.now.time || now.date !== this.now.date) this.now = now;
+		const stamp = `${now.date}T${now.time}`;
+		if (stamp <= this.#lastCheck) return;
+		const due: Ring[] = [];
+		for (const o of this.list) {
+			if (o.group !== 'today' || (o.status !== 'todo' && o.status !== 'progress')) continue;
+			for (const time of o.todo.reminders) {
+				const at = `${now.date}T${time}`;
+				if (at > this.#lastCheck && at <= stamp) due.push({ o, time });
+			}
+		}
+		for (const s of this.#snoozed.filter((s) => s.at <= stamp)) due.push(s.ring);
+		this.#snoozed = this.#snoozed.filter((s) => s.at > stamp);
+		this.#lastCheck = stamp;
+		for (const r of due) this.#notify(r);
+	}
+
+	#notify(r: Ring) {
+		sfx('alarm');
+		this.ring = r;
+		if (this.settings.notify && 'Notification' in window && Notification.permission === 'granted') {
+			const opts = { body: r.o.total > 1 ? `Progres ${r.o.done}/${r.o.total}. Ayo lanjutkan!` : 'Waktunya dikerjakan!', icon: '/sprites/icon-192.png', tag: r.o.key };
+			navigator.serviceWorker?.getRegistration('/sw.js').then((reg) => { if (reg) return reg.showNotification(r.o.todo.title, opts); new Notification(r.o.todo.title, opts); }).catch(() => {});
+		}
+	}
+
+	snooze(minutes: number) {
+		if (!this.ring) return;
+		const at = localNow(undefined, new Date(Date.now() + minutes * 60_000));
+		this.#snoozed.push({ at: `${at.date}T${at.time}`, ring: this.ring });
+		this.ring = null;
+		this.toast(`Diingatkan lagi ${minutes} menit lagi.`);
+	}
+
+	/** Ambil data terbaru saat kembali ke tab ini, misalnya setelah mengubah dari perangkat lain. */
+	async refresh() {
+		if (this.#pending || this.editing || Date.now() - this.#loadedAt < 60_000) return;
+		try {
+			const b = await api<Bundle>('/api/state');
+			if (!this.#pending) this.#take(b);
+		} catch {
+			/* coba lagi nanti */
+		}
+	}
+
+	// --------------------------------------------------------------- to-do
+
+	async saveTodo(input: TodoInput, id?: string) {
+		if (id) this.#take(await this.#write(() => api<Bundle>(`/api/todos/${id}`, 'PUT', input)));
+		else {
+			const t = await this.#write(() => api<Todo>('/api/todos', 'POST', input));
+			this.todos = [...this.todos, t];
+			sfx('burst');
+			this.meet('appear', t);
+		}
+		this.queueSync();
+	}
+
+	/** keepHistory: untuk tugas berulang, hentikan mulai hari ini tetapi simpan riwayatnya. */
+	async removeTodo(todo: Todo, keepHistory = false) {
+		try {
+			if (keepHistory) {
+				await this.#write(() => api(`/api/todos/${todo.id}?until=${addDays(this.now.date, -1)}`, 'DELETE'));
+				this.todos = this.todos.map((t) => (t.id === todo.id ? { ...t, repeat: { ...t.repeat!, until: addDays(this.now.date, -1) } } : t));
+				this.toast('Pengulangan dihentikan. Riwayat tetap ada.');
+			} else {
+				await this.#write(() => api(`/api/todos/${todo.id}`, 'DELETE'));
+				this.todos = this.todos.filter((t) => t.id !== todo.id);
+				this.toast('To-do dihapus.');
+			}
+			sfx('close');
+			this.queueSync();
+		} catch (e) {
+			this.fail(e);
+		}
+	}
+
+	#ids = (o: Occurrence) => (o.todo.subtasks.length ? o.todo.subtasks.map((s) => s.id) : [SELF]);
+
+	async #setState(o: Occurrence, done: string[], status: Manual | null) {
+		const key = stateKey(o.todo.id, o.occ);
+		const before = this.states[key];
+		const full = this.#ids(o).every((id) => done.includes(id)) && status === null;
+		const next: OccState = { todoId: o.todo.id, occ: o.occ, done, status, completedAt: full ? (before?.completedAt ?? `${this.now.date}T${this.now.time}`) : null };
+		const levelBefore = this.level;
+		const row = this.creature(o.todo).row;
+		const grownBefore = this.dex[row].grown;
+		this.states = { ...this.states, [key]: next };
+		if (full && !before?.completedAt) {
+			sfx('done');
+			this.meet(!grownBefore && this.dex[row].grown ? 'grow' : 'catch', o.todo);
+			if (this.level > levelBefore) this.toast(`Naik ke level ${this.level}!`, 'win');
+		}
+		try {
+			await this.#write(() => api(`/api/todos/${o.todo.id}/state`, 'PUT', next));
+			this.queueSync();
+		} catch (e) {
+			const { [key]: _, ...rest } = this.states;
+			this.states = before ? { ...rest, [key]: before } : rest;
+			this.fail(e);
+		}
+	}
+
+	toggle(o: Occurrence, id: string, on: boolean) {
+		sfx(on ? 'check' : 'uncheck');
+		const now = this.states[stateKey(o.todo.id, o.occ)]?.done ?? [];
+		return this.#setState(o, on ? [...now.filter((x) => x !== id), id] : now.filter((x) => x !== id), null);
+	}
+
+	setStatus(o: Occurrence, status: Status) {
+		const ids = this.#ids(o);
+		const have = o.doneIds;
+		if (status === 'done') return this.#setState(o, ids, null);
+		if (status === 'todo') return this.#setState(o, [], null);
+		if (status === 'progress') return this.#setState(o, have.length === ids.length ? have.slice(0, -1) : have, 'progress');
+		return this.#setState(o, have, status);
+	}
+
+	// ------------------------------------------------------------ lainnya
+
+	async saveSettings(patch: Partial<Settings>) {
+		const before = this.user.settings;
+		this.user.settings = { ...before, ...patch };
+		setSound(this.user.settings.sound);
+		try {
+			await this.#write(() => api('/api/settings', 'PATCH', patch));
+		} catch (e) {
+			this.user.settings = before;
+			this.fail(e);
+		}
+	}
+
+	async saveCategory(c: Omit<Category, 'id'>, id?: string) {
+		const saved = await this.#write(() => api<Category>(id ? `/api/categories/${id}` : '/api/categories', id ? 'PUT' : 'POST', c));
+		this.categories = id ? this.categories.map((x) => (x.id === id ? saved : x)) : [...this.categories, saved];
+		this.queueSync();
+	}
+
+	async removeCategory(id: string) {
+		try {
+			await this.#write(() => api(`/api/categories/${id}`, 'DELETE'));
+			this.categories = this.categories.filter((c) => c.id !== id);
+			this.todos = this.todos.map((t) => (t.categoryId === id ? { ...t, categoryId: null } : t));
+			if (this.settings.defaultCategory === id) await this.saveSettings({ defaultCategory: null });
+			this.queueSync();
+		} catch (e) {
+			this.fail(e);
+		}
+	}
+
+	async saveProfile(name: string, avatar: number) {
+		Object.assign(this.user, await this.#write(() => api('/api/account', 'PATCH', { name, avatar })));
+		this.queueSync();
+	}
+	changePassword = (current: string, next: string) => api('/api/account', 'PUT', { current, next });
+	deleteAccount = (current: string) => api('/api/account', 'DELETE', { current });
+
+	async logout() {
+		await this.flushSync();
+		await this.#queue;
+		await api('/api/logout', 'POST');
+	}
+
+	// -------------------------------------------------------- spreadsheet
+
+	/** Kirim ke spreadsheet beberapa detik setelah perubahan terakhir. */
+	queueSync() {
+		if (!this.sheets) return;
+		clearTimeout(this.#syncTimer);
+		this.syncState = 'waiting';
+		this.#syncTimer = setTimeout(() => void this.sync(), 4000);
+	}
+
+	async sync(): Promise<boolean> {
+		clearTimeout(this.#syncTimer);
+		this.syncState = 'busy';
+		try {
+			await this.#queue;
+			const r = await api<{ syncedAt: string }>('/api/sync', 'POST', {});
+			this.user.syncedAt = r.syncedAt;
+			if ((this.syncState as string) === 'busy') this.syncState = 'idle';
+			this.syncError = '';
+			return true;
+		} catch (e) {
+			this.syncState = 'error';
+			this.syncError = e instanceof Error ? e.message : 'Gagal menyinkronkan.';
+			return false;
+		}
+	}
+
+	/** Saat tab ditutup, kirim perubahan yang belum sempat disinkronkan. */
+	async flushSync() {
+		if (this.syncState !== 'waiting') return;
+		clearTimeout(this.#syncTimer);
+		this.syncState = 'idle';
+		await fetch('/api/sync', { method: 'POST', keepalive: true, headers: { 'content-type': 'application/json' }, body: '{}' }).catch(() => {});
+	}
+}
+
+const KEY = Symbol('app');
+export const provideApp = (s: AppStore) => setContext(KEY, s);
+export const useApp = () => getContext<AppStore>(KEY);

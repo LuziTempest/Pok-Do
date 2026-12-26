@@ -1,0 +1,42 @@
+{
+	"name": "pokedo",
+	"version": "1.0.0",
+	"private": true,
+	"type": "module",
+	"imports": {
+		"#lib/*": "./src/lib/*"
+	},
+	"scripts": {
+		"dev": "vite dev",
+		"build": "vite build",
+		"preview": "vite preview",
+		"prepare": "svelte-kit sync || echo ''",
+		"check": "svelte-kit sync && svelte-check --tsconfig ./tsconfig.json",
+		"check:watch": "svelte-kit sync && svelte-check --tsconfig ./tsconfig.json --watch",
+		"test": "vitest run",
+		"sprites": "python scripts/generate-sprites.py"
+	},
+	"devDependencies": {
+		"@electric-sql/pglite": "^0.6.4",
+		"@sveltejs/adapter-vercel": "^7.0.5",
+		"@sveltejs/kit": "^3.2.0",
+		"@sveltejs/vite-plugin-svelte": "^7.3.1",
+		"@types/node": "^22.20.8",
+		"@types/pg": "^8.23.1",
+		"pixelarticons": "^2.4.2",
+		"svelte": "^5.57.3",
+		"svelte-check": "^4.7.8",
+		"typescript": "^6.0.3",
+		"vite": "^8.3.8",
+		"vitest": "^5.1.2"
+	},
+	"dependencies": {
+		"@fontsource/jersey-10": "^6.0.0",
+		"@fontsource/press-start-2p": "^6.0.0",
+		"@vercel/functions": "^4.0.8",
+		"pg": "^8.23.1"
+	},
+	"engines": {
+		"node": ">=22.17"
+	}
+}
