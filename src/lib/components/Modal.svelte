@@ -28,7 +28,7 @@
 	dialog { width: min(var(--w), 100vw); max-width: none; max-height: 100dvh; margin: auto; padding: 10px; border: 0; background: none; color: var(--ink); overflow: visible; }
 	dialog::backdrop { background: rgb(20 22 40 / 0.62); }
 	dialog[open] { animation: rise 0.18s steps(4); }
-	.win { display: flex; flex-direction: column; max-height: calc(100dvh - 26px); padding: 8px; }
+	.win { display: flex; flex-direction: column; max-height: calc(100dvh - 26px - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px)); padding: 8px; }
 	header { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 8px 6px 10px 12px; border-bottom: 3px dotted var(--line); }
 	h2 { font-size: 0.875rem; }
 	.body { overflow-y: auto; padding: 14px 12px; overscroll-behavior: contain; }

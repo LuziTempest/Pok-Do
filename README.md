@@ -23,6 +23,12 @@ Buka http://localhost:5173. Tidak perlu memasang database: data disimpan di fold
 
 Data di komputer dan di Vercel terpisah.
 
+## Memasang di HP
+
+Buka alamat Vercel di HP. Android (Chrome): menu titik tiga > Tambahkan ke layar utama > Instal. iPhone (Safari): Bagikan > Tambahkan ke Layar Utama.
+
+Tanpa internet, to-do tetap bisa dibuka dan dicentang. Centangan dikirim saat online lagi. Mode offline hanya aktif di versi yang sudah di-deploy, bukan di `npm run dev`.
+
 ## Google Spreadsheet
 
 Ikuti `integrations/google-sheets/PANDUAN.md`.
@@ -53,7 +59,9 @@ Semua gambar ada di `static/sprites`. Ganti dengan PNG bernama dan berukuran sam
 | File | Isi | Ukuran |
 | --- | --- | --- |
 | `logo.png` | Logo di header dan tab | 32x32 |
-| `icon-192.png`, `icon-512.png` | Ikon saat dipasang di HP | 192x192, 512x512 |
+| `icon-192.png`, `icon-512.png` | Ikon aplikasi, latar transparan | 192x192, 512x512 |
+| `maskable-192.png`, `maskable-512.png` | Ikon Android, latar penuh | 192x192, 512x512 |
+| `apple-touch-icon.png` | Ikon iPhone | 180x180 |
 | `orb.png` | Bola berputar, 8 kotak | 256x32 |
 | `orb-crack.png` | Bola retak, 3 kotak | 96x32 |
 | `thrower.png` | Pelempar, 6 gerakan untuk 6 karakter | 432x432 |

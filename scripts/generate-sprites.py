@@ -107,10 +107,13 @@ sheet([orb(i * 45) for i in range(8)], 'orb.png')
 sheet([orb(0, crack=1), orb(0, crack=2), orb(0, crack=3)], 'orb-crack.png')
 orb().save(os.path.join(OUT, 'logo.png'))
 orb().resize((192, 192), 0).save(os.path.join(OUT, 'icon-192.png'))
-big = Image.new('RGBA', (512, 512), hx('fff4d6'))
-o = orb().resize((352, 352), 0)
-big.paste(o, (80, 80), o)
-big.save(os.path.join(OUT, 'icon-512.png'))
+orb().resize((512, 512), 0).save(os.path.join(OUT, 'icon-512.png'))
+# Berlatar penuh: Android memotongnya jadi bulat atau kotak, iPhone membulatkan sudutnya.
+for name, size, ball in (('maskable-192', 192, 128), ('maskable-512', 512, 320), ('apple-touch-icon', 180, 128)):
+    big = Image.new('RGBA', (size, size), hx('1f7a4d'))
+    o = orb().resize((ball, ball), 0)
+    big.paste(o, ((size - ball) // 2, (size - ball) // 2), o)
+    big.convert('RGB').save(os.path.join(OUT, name + '.png'))
 
 # ---------------------------------------------------------------- pelempar
 SKIN, SKIN_D = hx('f3bf8f'), hx('d18f62')

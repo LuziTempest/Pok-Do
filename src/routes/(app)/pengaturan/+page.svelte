@@ -9,6 +9,7 @@
 	import Sprite from '#lib/components/Sprite.svelte';
 	import { AVATAR_COUNT, CATEGORY_COLORS, CATEGORY_ICONS, LEVEL_LABEL, THEMES } from '#lib/defaults.ts';
 	import { creatureOf } from '#lib/creatures.ts';
+	import { pwa } from '#lib/pwa.svelte.ts';
 	import { SORT_LABEL } from '#lib/engine.ts';
 	import { sfx } from '#lib/sfx.ts';
 	import { useApp } from '#lib/store.svelte.ts';
@@ -78,7 +79,6 @@
 		if (on) {
 			permission = await Notification.requestPermission();
 			if (permission !== 'granted') return app.toast('Izin notifikasi ditolak browser. Aktifkan lewat ikon gembok di kolom alamat.', 'error');
-			await navigator.serviceWorker?.register('/sw.js').catch(() => {});
 		}
 		await app.saveSettings({ notify: on });
 	}
@@ -153,6 +153,15 @@
 			<p>Belum terhubung. Ikuti <strong>integrations/google-sheets/PANDUAN.md</strong> di folder proyek, lalu isi SHEETS_WEBHOOK_URL dan SHEETS_WEBHOOK_SECRET.</p>
 			<p class="muted">Sementara itu, laporan bisa diunduh sebagai CSV dari halaman Profil.</p>
 		{/if}
+	</section>
+
+	<section class="win wide" id="aplikasi">
+		<h2><Icon name="download" />Aplikasi di HP</h2>
+		{#if pwa.installed}<p>PokéDo sudah terpasang dan sedang dibuka sebagai aplikasi.</p>
+		{:else if pwa.canInstall}<p>Pasang PokéDo ke layar utama supaya terbuka penuh tanpa bilah alamat.</p><button class="btn primary" onclick={() => pwa.install()}><Icon name="download" size={20} />Pasang aplikasi</button>
+		{:else if pwa.ios}<p>Buka halaman ini di Safari, tekan tombol <strong>Bagikan</strong>, lalu pilih <strong>Tambahkan ke Layar Utama</strong>.</p>
+		{:else}<p>Buka menu browser (titik tiga di Chrome), lalu pilih <strong>Tambahkan ke layar utama</strong> atau <strong>Instal aplikasi</strong>.</p>{/if}
+		<p class="muted">Tanpa internet, to-do tetap bisa dibuka dan dicentang. Membuat dan mengubah to-do butuh internet.</p>
 	</section>
 
 	<section class="win wide" id="akun">

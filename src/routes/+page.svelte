@@ -156,7 +156,7 @@
 {/if}
 
 <style>
-	main { position: relative; min-height: 100dvh; display: flex; flex-direction: column; align-items: center; justify-content: space-between; gap: 18px; padding: clamp(24px, 8vh, 90px) 14px calc(18px + var(--safe-b)); transition: opacity 0.2s steps(3); }
+	main { position: relative; min-height: 100dvh; display: flex; flex-direction: column; align-items: center; justify-content: space-between; gap: 18px; padding: calc(clamp(24px, 8vh, 90px) + env(safe-area-inset-top, 0px)) 14px calc(18px + var(--safe-b)); transition: opacity 0.2s steps(3); }
 	.leaving { opacity: 0; pointer-events: none; }
 	.skip { position: fixed; right: 14px; bottom: calc(14px + var(--safe-b)); z-index: 2; display: flex; align-items: center; min-height: 44px; padding: 6px 12px; color: #fff; background: rgb(20 22 42 / 0.7); font-weight: 600; }
 

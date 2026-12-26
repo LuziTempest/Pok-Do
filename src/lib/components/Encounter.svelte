@@ -22,7 +22,7 @@
 </div>
 
 <style>
-	.meet { position: fixed; z-index: 50; left: 50%; top: 84px; width: min(380px, calc(100vw - 24px)); margin-left: calc(min(380px, 100vw - 24px) / -2); padding: 10px; pointer-events: none; }
+	.meet { position: fixed; z-index: 50; left: 50%; top: calc(84px + env(safe-area-inset-top, 0px)); width: min(380px, calc(100vw - 24px)); margin-left: calc(min(380px, 100vw - 24px) / -2); padding: 10px; pointer-events: none; }
 	.arena { position: relative; height: 146px; overflow: hidden; background: linear-gradient(var(--frame-soft) 58%, var(--bg-2) 58%); }
 	.ring { position: absolute; left: 50%; bottom: 6px; width: 190px; height: 34px; margin-left: -95px; border-radius: 50%; background: var(--bg); box-shadow: inset 0 0 0 4px rgb(255 255 255 / 0.35); }
 	.mon { position: absolute; left: 50%; bottom: 14px; margin-left: -60px; transform-origin: 50% 100%; }

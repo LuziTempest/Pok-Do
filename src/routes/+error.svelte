@@ -7,7 +7,7 @@
 	<div class="win">
 		<Sprite sheet="dodo" frame={3} size={96} />
 		<h1>{page.status === 404 ? 'Dodo tersesat!' : 'Aduh, ada masalah'}</h1>
-		<p>{page.status === 404 ? 'Halaman ini tidak ditemukan.' : 'Server belum bisa menjawab. Pastikan database sudah terhubung, lalu muat ulang halaman ini.'}</p>
+		<p>{page.status === 404 ? 'Halaman ini tidak ditemukan.' : page.error?.message}</p>
 		<a class="btn primary" href="/tugas" data-sveltekit-reload>Kembali ke tugas</a>
 	</div>
 </main>

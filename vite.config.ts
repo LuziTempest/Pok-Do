@@ -9,6 +9,7 @@ export default defineConfig({
 				runes: ({ filename }) =>
 					filename.split(/[/\\]/).includes('node_modules') ? undefined : true
 			},
+			serviceWorker: { register: false }, // didaftarkan di src/routes/+layout.svelte
 			adapter: adapter({ runtime: 'nodejs22.x', maxDuration: 30 })
 		})
 	]

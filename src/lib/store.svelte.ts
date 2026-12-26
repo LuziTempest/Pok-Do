@@ -2,6 +2,7 @@ import { getContext, setContext } from 'svelte';
 import { CREATURES, creatureOf, GROW_AT, type Creature } from './creatures.ts';
 import { addDays, localNow, type Now } from './dates.ts';
 import { expand, mainList, SELF, stateKey, type StateMap } from './engine.ts';
+import { forget, readQueue, savePage, writeData, writeQueue, type AppData } from './offline.ts';
 import { setSound, sfx } from './sfx.ts';
 import type { Category, Manual, OccState, Occurrence, SessionUser, Settings, Status, Todo, TodoInput } from './types.ts';
 
@@ -28,12 +29,14 @@ export interface Ring {
 	time: string;
 }
 
+class NetworkError extends Error {}
+
 async function api<T>(path: string, method = 'GET', data?: unknown): Promise<T> {
 	let res: Response;
 	try {
-		res = await fetch(path, { method, headers: { accept: 'application/json', ...(data === undefined ? {} : { 'content-type': 'application/json' }) }, body: data === undefined ? undefined : JSON.stringify(data) });
+		res = await fetch(path, { method, headers: { accept: 'application/json', ...(data === undefined ? {} : { 'content-type': 'application/json' }) }, body: data === undefined ? undefined : JSON.stringify(data), signal: AbortSignal.timeout(25_000) });
 	} catch {
-		throw new Error('Tidak bisa terhubung. Periksa internet kamu, lalu coba lagi.');
+		throw new NetworkError('Tidak bisa terhubung. Periksa internet kamu, lalu coba lagi.');
 	}
 	const out = await res.json().catch(() => ({}));
 	if (res.status === 401) location.href = '/?keluar';
@@ -55,6 +58,10 @@ export class AppStore {
 	sheets: boolean;
 	syncState = $state<'idle' | 'waiting' | 'busy' | 'error'>('idle');
 	syncError = $state('');
+	/** Centangan yang belum sampai ke server */
+	queued = $state.raw<StateMap>({});
+	offline = $state(false);
+	waiting = $derived(Object.keys(this.queued).length);
 
 	settings = $derived(this.user.settings);
 	cats = $derived(new Map(this.categories.map((c) => [c.id, c])));
@@ -91,17 +98,59 @@ export class AppStore {
 	#loadedAt = Date.now();
 	#toastId = 0;
 
-	constructor(data: Bundle & { user: SessionUser; sheets: boolean }) {
+	constructor(data: AppData & { offline: boolean }) {
 		this.user = data.user;
 		this.sheets = data.sheets;
+		this.offline = data.offline;
+		this.queued = readQueue(data.user.id);
 		this.#take(data);
 		setSound(data.user.settings.sound);
+		if (!data.offline) void savePage();
+		if (this.waiting || data.offline) void this.reconnect();
+	}
+
+	/** Simpan salinan terbaru di perangkat setiap kali ada perubahan. */
+	persist() {
+		writeData({ user: $state.snapshot(this.user), sheets: this.sheets, todos: this.todos, states: Object.values(this.states), categories: this.categories });
+	}
+
+	#setQueue(q: StateMap) {
+		this.queued = q;
+		writeQueue(this.user.id, q);
+	}
+
+	#flushing = false;
+	/** Kirim centangan yang tertunda, lalu ambil data terbaru. */
+	async reconnect() {
+		if (this.#flushing || !navigator.onLine) return;
+		this.#flushing = true;
+		try {
+			for (const [key, s] of Object.entries(this.queued)) {
+				try {
+					await this.#write(() => api(`/api/todos/${s.todoId}/state`, 'PUT', s));
+				} catch (e) {
+					if (e instanceof NetworkError) return;
+					// Ditolak server, misalnya to-do sudah dihapus dari perangkat lain.
+				}
+				this.#dequeue(key, s);
+				this.queueSync();
+			}
+			await this.#queue; // tunggu semua penulisan benar-benar selesai
+			await this.refresh(true);
+		} finally {
+			this.#flushing = false;
+		}
+	}
+	#dequeue(key: string, sent: OccState) {
+		if (this.queued[key] !== sent) return; // sudah ada centangan yang lebih baru
+		const { [key]: _, ...rest } = this.queued;
+		this.#setQueue(rest);
 	}
 
 	#take(b: Bundle) {
 		this.todos = b.todos;
 		this.categories = b.categories;
-		this.states = Object.fromEntries(b.states.map((s) => [stateKey(s.todoId, s.occ), s]));
+		this.states = { ...Object.fromEntries(b.states.map((s) => [stateKey(s.todoId, s.occ), s])), ...this.queued };
 		this.#loadedAt = Date.now();
 	}
 
@@ -159,7 +208,7 @@ export class AppStore {
 		this.ring = r;
 		if (this.settings.notify && 'Notification' in window && Notification.permission === 'granted') {
 			const opts = { body: r.o.total > 1 ? `Progres ${r.o.done}/${r.o.total}. Ayo lanjutkan!` : 'Waktunya dikerjakan!', icon: '/sprites/icon-192.png', tag: r.o.key };
-			navigator.serviceWorker?.getRegistration('/sw.js').then((reg) => { if (reg) return reg.showNotification(r.o.todo.title, opts); new Notification(r.o.todo.title, opts); }).catch(() => {});
+			navigator.serviceWorker?.getRegistration().then((reg) => { if (reg) return reg.showNotification(r.o.todo.title, opts); new Notification(r.o.todo.title, opts); }).catch(() => {});
 		}
 	}
 
@@ -172,13 +221,14 @@ export class AppStore {
 	}
 
 	/** Ambil data terbaru saat kembali ke tab ini, misalnya setelah mengubah dari perangkat lain. */
-	async refresh() {
-		if (this.#pending || this.editing || Date.now() - this.#loadedAt < 60_000) return;
+	async refresh(force = false) {
+		if (this.#pending || this.editing || (!force && Date.now() - this.#loadedAt < 60_000)) return;
 		try {
 			const b = await api<Bundle>('/api/state');
 			if (!this.#pending) this.#take(b);
-		} catch {
-			/* coba lagi nanti */
+			this.offline = false;
+		} catch (e) {
+			if (e instanceof NetworkError) this.offline = true;
 		}
 	}
 
@@ -225,6 +275,7 @@ export class AppStore {
 		const row = this.creature(o.todo).row;
 		const grownBefore = this.dex[row].grown;
 		this.states = { ...this.states, [key]: next };
+		this.#setQueue({ ...this.queued, [key]: next });
 		if (full && !before?.completedAt) {
 			sfx('done');
 			this.meet(!grownBefore && this.dex[row].grown ? 'grow' : 'catch', o.todo);
@@ -232,8 +283,15 @@ export class AppStore {
 		}
 		try {
 			await this.#write(() => api(`/api/todos/${o.todo.id}/state`, 'PUT', next));
+			this.#dequeue(key, next);
+			this.offline = false;
 			this.queueSync();
 		} catch (e) {
+			if (e instanceof NetworkError) {
+				this.offline = true; // tetap di antrean, dikirim saat online
+				return;
+			}
+			this.#dequeue(key, next);
 			const { [key]: _, ...rest } = this.states;
 			this.states = before ? { ...rest, [key]: before } : rest;
 			this.fail(e);
@@ -292,12 +350,18 @@ export class AppStore {
 		this.queueSync();
 	}
 	changePassword = (current: string, next: string) => api('/api/account', 'PUT', { current, next });
-	deleteAccount = (current: string) => api('/api/account', 'DELETE', { current });
+	deleteAccount = async (current: string) => {
+		await api('/api/account', 'DELETE', { current });
+		await forget(this.user.id);
+	};
 
 	async logout() {
 		await this.flushSync();
 		await this.#queue;
+		if (this.waiting) await this.reconnect();
+		if (this.waiting) throw new Error('Masih ada centangan yang belum terkirim. Sambungkan internet dulu, lalu coba lagi.');
 		await api('/api/logout', 'POST');
+		await forget(this.user.id);
 	}
 
 	// -------------------------------------------------------- spreadsheet

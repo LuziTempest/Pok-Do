@@ -26,13 +26,20 @@
 	$effect(() => {
 		document.documentElement.dataset.theme = app.settings.theme;
 		document.documentElement.dataset.motion = app.settings.motion ? 'on' : 'off';
+		// Bilah status HP mengikuti warna header.
+		document.querySelector('meta[name=theme-color]')?.setAttribute('content', getComputedStyle(document.documentElement).getPropertyValue('--frame').trim());
+	});
+	$effect(() => app.persist());
+	$effect(() => {
+		if (!app.offline && !app.waiting) return;
+		const id = setInterval(() => void app.reconnect(), 20_000);
+		return () => clearInterval(id);
 	});
 	$effect(() => {
 		const id = setInterval(() => app.tick(), 5000);
 		untrack(() => {
 			const tz = Intl.DateTimeFormat().resolvedOptions().timeZone;
 			if (tz && tz !== app.settings.tz) void app.saveSettings({ tz });
-			if (app.settings.notify) navigator.serviceWorker?.register('/sw.js').catch(() => {});
 		});
 		return () => clearInterval(id);
 	});
@@ -41,7 +48,7 @@
 		if (document.visibilityState === 'hidden') void app.flushSync();
 		else {
 			app.tick();
-			void app.refresh();
+			void (app.waiting || app.offline ? app.reconnect() : app.refresh());
 		}
 	}
 
@@ -60,6 +67,7 @@
 	};
 </script>
 
+<svelte:window ononline={() => app.reconnect()} onoffline={() => (app.offline = true)} />
 <svelte:document onvisibilitychange={visible} />
 
 <header>
@@ -76,6 +84,9 @@
 		</a>
 		<time class="num" datetime="{app.now.date}T{app.now.time}" title={fmtLong(app.now.date)}><b>{app.now.time}</b><span>{DAY_SHORT[weekday(app.now.date)]}, {fmtShort(app.now.date)}</span></time>
 	</div>
+	{#if app.offline || app.waiting}
+		<p class="net" role="status">{app.offline ? 'Sedang offline. Centangan tetap tersimpan dan dikirim saat online.' : 'Mengirim centangan...'}{app.waiting ? ` (${app.waiting} menunggu)` : ''}</p>
+	{/if}
 </header>
 
 {@render children()}
@@ -109,6 +120,8 @@
 	:global(body[data-pop]) { overflow: hidden; }
 	header { position: sticky; top: 0; z-index: 30; color: var(--on-frame); box-shadow: 0 3px 0 var(--frame-soft), 0 6px 0 var(--edge, #2b2d42);
 		background: repeating-conic-gradient(rgb(0 0 0 / 0.16) 0 25%, transparent 0 50%) 0 100% / 12px 12px repeat-x, linear-gradient(rgb(255 255 255 / 0.14) 0 4px, transparent 4px), var(--frame); }
+	header { padding: env(safe-area-inset-top, 0px) env(safe-area-inset-right, 0px) 0 env(safe-area-inset-left, 0px); }
+	.net { position: relative; padding: 5px 14px; background: #2b2d42; color: #ffe6a3; text-align: center; line-height: 1.2; }
 	.in { width: min(1240px, 100%); margin: 0 auto; padding: 6px 16px; display: flex; align-items: center; gap: 18px; }
 	.logo { display: flex; align-items: center; gap: 10px; text-decoration: none; font: 400 1.0625rem var(--display); }
 	.logo b { font-weight: 400; padding-top: 4px; }
@@ -136,7 +149,7 @@
 	@keyframes pulse { 50% { scale: 1.14; opacity: 0.55; } }
 	.tag { position: relative; margin-top: -4px; padding: 3px 10px 4px; background: #2b2d42; color: #fff; font-weight: 600; font-size: 1rem; }
 
-	.toasts { position: fixed; inset: 74px 12px auto auto; margin: 0; padding: 0; border: 0; background: none; color: var(--ink); overflow: visible; display: grid; gap: 8px; width: min(340px, calc(100vw - 24px)); pointer-events: none; }
+	.toasts { position: fixed; inset: calc(74px + env(safe-area-inset-top, 0px)) 12px auto auto; margin: 0; padding: 0; border: 0; background: none; color: var(--ink); overflow: visible; display: grid; gap: 8px; width: min(340px, calc(100vw - 24px)); pointer-events: none; }
 	.toast { display: flex; align-items: center; gap: 10px; padding: 11px 14px; font-weight: 600; overflow-wrap: anywhere; }
 	.toast.error { color: var(--danger); }
 	.toast.win.win { background: var(--gold-soft); }
