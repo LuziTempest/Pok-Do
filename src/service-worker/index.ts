@@ -14,10 +14,13 @@ const ART = 'pokedo-gambar-1';
 const SHELL = '/tugas';
 const APP = ['/tugas', '/kalender', '/makhluk', '/profil', '/pengaturan'];
 const lazy = (path: string) => path.includes('/nm/makhluk/') || path.includes('/nm/langka/');
-const files = [...immutable, ...assets].map((f) => new URL(f.path, self.location.origin + '/').pathname).filter((p) => !lazy(p));
+/** Daftar dan gambar ikon selalu diambil dari server, supaya pemasangan memakai ikon terbaru. */
+const fresh = (path: string) => path.endsWith('.webmanifest') || /\/(icon-|maskable-|apple-touch-icon)/.test(path);
+const files = [...immutable, ...assets].map((f) => new URL(f.path, self.location.origin + '/').pathname).filter((p) => !lazy(p) && !fresh(p));
 
 self.addEventListener('install', (e) => {
-	e.waitUntil(caches.open(FILES).then((c) => c.addAll(files)));
+	// Versi baru langsung dipakai, tidak menunggu semua jendela PokéDo ditutup.
+	e.waitUntil(caches.open(FILES).then((c) => c.addAll(files)).then(() => self.skipWaiting()));
 });
 
 self.addEventListener('activate', (e) => {
