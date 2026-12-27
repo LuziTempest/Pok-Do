@@ -2,12 +2,15 @@
 	import { untrack } from 'svelte';
 	import { addDays, DAY_SHORT, dayOfMonth, diffDays, fmtLong, isDate, weekday } from '#lib/dates.ts';
 	import { describeRepeat, nextOccurrence } from '#lib/engine.ts';
+	import { monFor } from '#lib/makhluk.ts';
 	import { sfx } from '#lib/sfx.ts';
 	import { useApp } from '#lib/store.svelte.ts';
 	import type { Repeat, RepeatKind, Todo, TodoInput } from '#lib/types.ts';
 	import ClockPicker from './ClockPicker.svelte';
 	import Icon from './Icon.svelte';
 	import Modal from './Modal.svelte';
+	import Mon from './Mon.svelte';
+	import MonGrid from './MonGrid.svelte';
 
 	let { todo, date: startDate, onclose }: { todo?: Todo; date?: string; onclose: () => void } = $props();
 	const app = useApp();
@@ -36,6 +39,10 @@
 	let hasEnd = $state(untrack(() => Boolean(todo?.repeat?.until)));
 	let until = $state(untrack(() => todo?.repeat?.until ?? addDays(init.date, 30)));
 	let reminders = $state<string[]>(untrack(() => [...(todo?.reminders ?? [])]));
+
+	let creature = $state<string | null>(untrack(() => todo?.creature ?? null));
+	let choosing = $state(false);
+	const mon = $derived(monFor({ id: todo?.id ?? 'baru', creature, repeat: null }, date, app.cats.get(categoryId ?? '')));
 
 	let clock = $state<{ kind: 'due' | 'remind'; index: number; value: string } | null>(null);
 	let error = $state('');
@@ -91,7 +98,7 @@
 			title: title.trim(), notes: notes.trim(), categoryId, date,
 			subtasks: subs.filter((s) => s.title.trim()).map((s) => ({ id: s.id, title: s.title.trim() })),
 			deadline: hasDeadline ? { offset: repeats ? 0 : diffDays(dueDate, date), time: dueTime } : null,
-			repeat, reminders: $state.snapshot(reminders)
+			repeat, reminders: $state.snapshot(reminders), creature
 		};
 		try {
 			await app.saveTodo(input, todo?.id);
@@ -125,6 +132,15 @@
 				{/each}
 			</div>
 		</fieldset>
+
+		<div class="mon">
+			<Mon id={mon.id} size={96} act={creature ? 'serang' : 'diam'} />
+			<div>
+				<strong>{creature ? mon.nama : 'Makhluk otomatis'}</strong>
+				<p class="muted">{creature ? mon.konsep : `Muncul dari elemen ${mon.elemen}, sesuai kategorinya.`}</p>
+				<div class="chips"><button type="button" class="btn small" onclick={() => { sfx('open'); choosing = true; }}>Pilih sendiri</button>{#if creature}<button type="button" class="btn small" onclick={() => (creature = null)}>Otomatis</button>{/if}</div>
+			</div>
+		</div>
 
 		<fieldset>
 			<legend class="label">Subtugas {#if subs.length}<span class="muted num">({subs.length})</span>{/if}</legend>
@@ -212,6 +228,10 @@
 	</form>
 </Modal>
 
+{#if choosing}
+	<Modal title="Pilih makhluk" onclose={() => (choosing = false)} width={760}><MonGrid selected={creature ? [creature] : []} onpick={(id) => { creature = creature === id ? null : id; choosing = false; }} /></Modal>
+{/if}
+
 {#if clock}
 	<ClockPicker title={clock.kind === 'due' ? 'Jam deadline' : 'Jam pengingat'} value={clock.value} onpick={pickClock} onclose={() => (clock = null)} />
 {/if}
@@ -225,6 +245,8 @@
 	section { padding: 5px 12px 10px; background: var(--paper-2); display: grid; gap: 9px; --paper-2: var(--paper-2x, #f3eedb); }
 	:global([data-theme='malam']) section { --paper-2x: #2d3454; }
 	section .input, section .chip:not([aria-pressed='true']) { background-color: var(--paper); }
+	.mon { display: flex; align-items: center; gap: 12px; padding: 6px 12px; background: var(--paper-2); }
+	.mon strong { font-size: 1.1875rem; }
 	.switch > span { display: flex; align-items: center; gap: 9px; font-weight: 600; }
 	.as-row { cursor: default; }
 	.pair { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 10px; }

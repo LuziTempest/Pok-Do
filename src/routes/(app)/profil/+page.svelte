@@ -1,11 +1,12 @@
 <script lang="ts">
 	import Icon from '#lib/components/Icon.svelte';
-	import Creature from '#lib/components/Creature.svelte';
+	import Item from '#lib/components/Item.svelte';
+	import Mon from '#lib/components/Mon.svelte';
 	import CategoryBadge from '#lib/components/CategoryBadge.svelte';
-	import Sprite from '#lib/components/Sprite.svelte';
+	import Person from '#lib/components/Person.svelte';
 	import StatusBadge from '#lib/components/StatusBadge.svelte';
 	import { addDays, DAY_NAMES, DAY_SHORT, fmtLong, fmtShort, localNow, startOfWeek, weekday } from '#lib/dates.ts';
-	import { GROW_AT } from '#lib/creatures.ts';
+	import { ORANG, SEMUA } from '#lib/makhluk.ts';
 	import { STATUS_ICON, STATUS_LABEL } from '#lib/engine.ts';
 	import { doneByDay, doneDay, niceMax, STATUS_ORDER, streaks, tally, toCsv, trend } from '#lib/report.ts';
 	import { sfx } from '#lib/sfx.ts';
@@ -63,14 +64,14 @@
 
 	const all = $derived(tally(app.history));
 	const badges = $derived([
-		{ icon: 'leaf', color: '#1c7a4a', name: 'Langkah Pertama', how: 'Selesaikan 1 tugas', have: all.n.done, need: 1 },
-		{ icon: 'zap', color: '#8a5a00', name: 'Sepuluh Besar', how: 'Selesaikan 10 tugas', have: all.n.done, need: 10 },
-		{ icon: 'trophy', color: '#c2500a', name: 'Setengah Abad', how: 'Selesaikan 50 tugas', have: all.n.done, need: 50 },
-		{ icon: 'crown', color: '#7a3fb0', name: 'Legenda', how: 'Selesaikan 200 tugas', have: all.n.done, need: 200 },
-		{ icon: 'fire', color: '#b3261e', name: 'Tiga Hari Panas', how: 'Runtun 3 hari', have: streak.best, need: 3 },
-		{ icon: 'sun', color: '#a8327a', name: 'Seminggu Penuh', how: 'Runtun 7 hari', have: streak.best, need: 7 },
-		{ icon: 'shield', color: '#1f5fae', name: 'Tak Tergoyahkan', how: 'Runtun 30 hari', have: streak.best, need: 30 },
-		{ icon: 'label', color: '#0f7276', name: 'Serba Bisa', how: 'Selesai di 5 kategori', have: new Set(app.history.filter((o) => o.status === 'done').map((o) => o.todo.categoryId)).size, need: 5 }
+		{ icon: 'sepatu', color: '#1c7a4a', name: 'Langkah Pertama', how: 'Selesaikan 1 tugas', have: all.n.done, need: 1 },
+		{ icon: 'ramuan-merah', color: '#8a5a00', name: 'Sepuluh Besar', how: 'Selesaikan 10 tugas', have: all.n.done, need: 10 },
+		{ icon: 'kantong-koin', color: '#c2500a', name: 'Setengah Abad', how: 'Selesaikan 50 tugas', have: all.n.done, need: 50 },
+		{ icon: 'telur-naga', color: '#7a3fb0', name: 'Legenda', how: 'Selesaikan 200 tugas', have: all.n.done, need: 200 },
+		{ icon: 'lentera', color: '#b3261e', name: 'Tiga Hari Panas', how: 'Runtun 3 hari', have: streak.best, need: 3 },
+		{ icon: 'permata-api', color: '#a8327a', name: 'Seminggu Penuh', how: 'Runtun 7 hari', have: streak.best, need: 7 },
+		{ icon: 'bulu-badai', color: '#1f5fae', name: 'Tak Tergoyahkan', how: 'Runtun 30 hari', have: streak.best, need: 30 },
+		{ icon: 'peta', color: '#0f7276', name: 'Serba Bisa', how: 'Selesai di 5 kategori', have: new Set(app.history.filter((o) => o.status === 'done').map((o) => o.todo.categoryId)).size, need: 5 }
 	]);
 
 	const report = $derived([...list].filter((o) => !only || o.status === only).sort((a, b) => b.date.localeCompare(a.date)));
@@ -96,9 +97,9 @@
 
 <main class="page">
 	<section class="win trainer">
-		<div class="pic"><Sprite sheet="avatars" frame={app.user.avatar} size={128} label="Karakter {app.user.name}" /></div>
+		<div class="pic"><Person who={app.user.avatar} size={192} label="Karakter {app.user.name}" /></div>
 		<div class="bio">
-			<p class="muted">Kartu petualang</p>
+			<p class="muted">Kartu petualang, {ORANG[app.user.avatar]?.nama}</p>
 			<h1>{app.user.name}</h1>
 			<dl>
 				<div><dt>Level</dt><dd class="num">{app.level}</dd></div>
@@ -118,12 +119,12 @@
 	</div>
 
 	<section class="tiles">
-		<div class="win"><span>Selesai</span><strong class="num">{sum.n.done}</strong><small class="muted">dari {sum.total - sum.n.cancelled} tugas</small></div>
-		<div class="win"><span>Tingkat selesai</span><strong class="num">{sum.rate === null ? '-' : `${sum.rate}%`}</strong><small class="muted">tugas batal tidak dihitung</small></div>
-		<div class="win"><span>Tepat waktu</span><strong class="num">{sum.onTime === null ? '-' : `${sum.onTime}%`}</strong><small class="muted">dari yang selesai</small></div>
-		<div class="win"><span>Tertunda</span><strong class="num">{sum.n.todo + sum.n.progress}</strong><small class="muted">belum mulai dan berjalan</small></div>
-		<div class="win"><span>Terlewat</span><strong class="num">{sum.n.missed}</strong><small class="muted">melewati deadline</small></div>
-		<div class="win"><span>Runtun</span><strong class="num">{streak.current} hari</strong><small class="muted">{coming} tugas akan datang</small></div>
+		<div class="win"><i class="it"><Item id="lencana" size={32} /></i><span>Selesai</span><strong class="num">{sum.n.done}</strong><small class="muted">dari {sum.total - sum.n.cancelled} tugas</small></div>
+		<div class="win"><i class="it"><Item id="kompas" size={32} /></i><span>Tingkat selesai</span><strong class="num">{sum.rate === null ? '-' : `${sum.rate}%`}</strong><small class="muted">tugas batal tidak dihitung</small></div>
+		<div class="win"><i class="it"><Item id="sepatu" size={32} /></i><span>Tepat waktu</span><strong class="num">{sum.onTime === null ? '-' : `${sum.onTime}%`}</strong><small class="muted">dari yang selesai</small></div>
+		<div class="win"><i class="it"><Item id="gulungan" size={32} /></i><span>Tertunda</span><strong class="num">{sum.n.todo + sum.n.progress}</strong><small class="muted">belum mulai dan berjalan</small></div>
+		<div class="win"><i class="it"><Item id="bom-asap" size={32} /></i><span>Terlewat</span><strong class="num">{sum.n.missed}</strong><small class="muted">melewati deadline</small></div>
+		<div class="win"><i class="it"><Item id="lentera" size={32} /></i><span>Runtun</span><strong class="num">{streak.current} hari</strong><small class="muted">{coming} tugas akan datang</small></div>
 	</section>
 
 	<div class="charts">
@@ -198,18 +199,11 @@
 		</section>
 
 		<section class="win wide" id="makhluk">
-			<div class="cap"><h3>Buku makhluk</h3><span class="muted num">{app.dex.filter((d) => d.count).length} dari {app.dex.length} tertangkap</span></div>
-			<ul class="dex">
-				{#each app.dex as d (d.creature.row)}
-					{const c = $derived(d.creature)}
-					<li class={{ got: d.count }}>
-						<div class="stage"><Creature row={c.row} grown={d.grown} size={96} play={d.count > 0} shadow={!d.count} /></div>
-						<strong>{d.count ? (d.grown ? c.grown : c.name) : '???'}</strong>
-						<small class="muted">{d.count ? c.about : 'Selesaikan satu tugas dari kategorinya untuk menangkapnya.'}</small>
-						{#if d.count}<div class="xp" role="img" aria-label="{Math.min(d.count, GROW_AT)} dari {GROW_AT} tugas"><i style="width:{Math.min(100, pct(d.count, GROW_AT))}%"></i></div><small class="num">{d.grown ? `${d.count} tugas selesai` : `${d.count}/${GROW_AT} menuju ${c.grown}`}</small>{/if}
-					</li>
-				{/each}
-			</ul>
+			<div class="cap"><h3>Terakhir tertangkap</h3><span class="muted num">{app.dex.size} dari {SEMUA.length} tertangkap</span></div>
+			{#if app.dex.size}
+				<ul class="dex">{#each [...app.dex].reverse().slice(0, 12) as [id, n] (id)}<li><Mon {id} rare={app.rare(id)} size={96} /><strong>{app.monById(id)?.nama}</strong><small class="muted num">{n} kali</small></li>{/each}</ul>
+			{:else}<p class="muted">Belum ada. Selesaikan satu to-do untuk menangkap makhluk pertamamu.</p>{/if}
+			<div><a class="btn small" href="/makhluk">Lihat semua makhluk</a></div>
 		</section>
 
 		<section class="win wide">
@@ -217,7 +211,7 @@
 			<ul class="badges">
 				{#each badges as b}
 					{const got = $derived(b.have >= b.need)}
-					<li class={{ got }}><span class="medal" style="--c:{b.color}"><Icon name={got ? b.icon : 'lock'} size={32} /></span><strong>{b.name}</strong><small class="muted num">{got ? 'Didapat' : `${b.how} (${Math.min(b.have, b.need)}/${b.need})`}</small></li>
+					<li class={{ got }}><span class="medal" style="--c:{b.color}"><Item id={b.icon} size={48} /></span><strong>{b.name}</strong><small class="muted num">{got ? 'Didapat' : `${b.how} (${Math.min(b.have, b.need)}/${b.need})`}</small></li>
 				{/each}
 			</ul>
 		</section>
@@ -268,7 +262,8 @@
 	.ranges .chip[aria-pressed='true'] { background-color: var(--frame); }
 	.tiles { display: grid; grid-template-columns: repeat(6, 1fr); gap: 12px; }
 	.tiles .win { display: grid; align-content: start; padding: 13px 14px; }
-	.tiles span { font-weight: 600; }
+	.tiles .win > span { font-weight: 600; }
+	.it { position: absolute; right: 10px; top: 10px; }
 	.tiles strong { font-size: 1.875rem; font-weight: 700; line-height: 1.2; }
 	.tiles small { font-size: 0.9375rem; line-height: 1.15; }
 	.charts { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin-top: 16px; }
@@ -316,16 +311,14 @@
 	.s1, .s2, .s3, .s4 { box-shadow: none; }
 	:global([data-theme='malam']) .s1 { background: #23533c; } :global([data-theme='malam']) .s2 { background: #2e7d54; } :global([data-theme='malam']) .s3 { background: #48b277; } :global([data-theme='malam']) .s4 { background: #a3e8bd; }
 
-	.dex { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; }
+	.dex { display: grid; grid-template-columns: repeat(auto-fill, minmax(112px, 1fr)); gap: 10px; }
+	.dex li { display: grid; justify-items: center; line-height: 1.15; }
 	#makhluk { scroll-margin-top: 90px; }
-	.dex li { display: grid; align-content: start; gap: 5px; padding: 8px; background: var(--paper-2); line-height: 1.2; }
-	.stage { display: grid; place-items: end center; height: 112px; padding-bottom: 8px; background: var(--paper-3); }
-	.got .stage { background: linear-gradient(var(--frame-soft) 68%, var(--bg-2) 68%); }
-	.dex .xp { height: 10px; padding: 2px; }
 	.badges { display: grid; grid-template-columns: repeat(auto-fill, minmax(130px, 1fr)); gap: 14px 8px; }
 	.badges li { display: grid; justify-items: center; text-align: center; gap: 3px; line-height: 1.15; }
 	.medal { display: grid; place-items: center; width: 68px; height: 68px; margin-bottom: 5px; background: var(--paper-3); color: var(--ink-soft); clip-path: polygon(25% 0, 75% 0, 75% 8%, 92% 8%, 92% 25%, 100% 25%, 100% 75%, 92% 75%, 92% 92%, 75% 92%, 75% 100%, 25% 100%, 25% 92%, 8% 92%, 8% 75%, 0 75%, 0 25%, 8% 25%, 8% 8%, 25% 8%); }
-	.got .medal { background: var(--c); color: #fff; box-shadow: inset 0 -8px 0 rgb(0 0 0 / 0.22), inset 0 6px 0 rgb(255 255 255 / 0.25); }
+	.medal { filter: grayscale(1) brightness(0.8); opacity: 0.55; }
+	.got .medal { filter: none; opacity: 1; background: var(--gold-soft); box-shadow: inset 0 -8px 0 rgb(0 0 0 / 0.14); }
 
 	.acts { display: flex; align-items: center; gap: 8px; }
 	.scroll { overflow-x: auto; }
@@ -337,9 +330,9 @@
 	.tooltip { position: fixed; z-index: 60; translate: -50% calc(-100% - 8px); display: grid; padding: 7px 12px; background: #2b2d42; color: #fff; pointer-events: none; box-shadow: 0 0 0 2px #fffdf4; white-space: nowrap; }
 	@media (max-width: 1020px) { .tiles { grid-template-columns: repeat(3, 1fr); } }
 	@media (max-width: 760px) {
-		.dex { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 		.charts { grid-template-columns: minmax(0, 1fr); }
 		.tiles { grid-template-columns: 1fr 1fr; gap: 8px; }
+		.it { top: auto; bottom: 10px; }
 		.trainer { gap: 14px; padding: 14px; padding-bottom: 62px; }
 		.trainer .pic { zoom: 0.72; }
 		.edit { top: auto; bottom: 12px; right: 12px; }

@@ -5,9 +5,10 @@
 	import { runBattle } from '#lib/battle.svelte.ts';
 	import IntroScene from '#lib/components/IntroScene.svelte';
 	import Icon from '#lib/components/Icon.svelte';
-	import Sprite from '#lib/components/Sprite.svelte';
+	import Person from '#lib/components/Person.svelte';
 	import TypeText from '#lib/components/TypeText.svelte';
 	import { AVATAR_COUNT } from '#lib/defaults.ts';
+	import { ORANG } from '#lib/makhluk.ts';
 	import { setSound, sfx } from '#lib/sfx.ts';
 
 	let { data, form } = $props();
@@ -33,7 +34,7 @@
 		return h < 4 ? 'Selamat malam' : h < 11 ? 'Selamat pagi' : h < 15 ? 'Selamat siang' : h < 18 ? 'Selamat sore' : 'Selamat malam';
 	};
 	const greeting = $derived(
-		user ? `${hello()}, ${user.name}! Dodo sudah menunggu. Siap lanjut menangkap tugas hari ini?` : `${hello()}! Selamat datang di PokéDo, tempat setiap tugas bisa kamu tangkap. Sudah punya akun?`
+		user ? `${hello()}, ${user.name}! Makhluk-makhlukmu sudah menunggu. Siap lanjut menangkap tugas hari ini?` : `${hello()}! Selamat datang di PokéDo, tempat setiap tugas bisa kamu tangkap. Sudah punya akun?`
 	);
 
 	onMount(() => {
@@ -125,7 +126,7 @@
 								{#each { length: AVATAR_COUNT } as _, i}
 									<label class={{ on: avatar === i }}>
 										<input class="sr" type="radio" name="avatar" value={i} bind:group={avatar} />
-										<Sprite sheet="avatars" frame={i} size={48} label="Karakter {i + 1}" />
+										<Person who={i} head size={57} /><small>{ORANG[i].nama}</small>
 									</label>
 								{/each}
 							</div>
@@ -180,7 +181,8 @@
 	.auth { width: min(440px, 100%); margin: auto; display: grid; gap: 14px; padding: 20px; animation: rise 0.18s steps(4); }
 	.auth h2 { font-size: 1rem; }
 	fieldset { border: 0; margin: 0; padding: 0; min-width: 0; }
-	.avatars { display: grid; grid-template-columns: repeat(6, 1fr); gap: 6px; margin-top: 6px; }
+	.avatars { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; margin-top: 6px; }
+	.avatars small { font-size: 0.9375rem; line-height: 1; }
 	.avatars label { display: grid; place-items: center; padding: 4px 0; background: var(--paper-2); cursor: pointer; overflow: hidden; }
 	.avatars .on { background: var(--gold-soft); box-shadow: inset 0 0 0 3px var(--gold); }
 	.avatars label:focus-within { outline: 3px solid var(--ink); }
@@ -193,6 +195,5 @@
 		.bottom { flex-direction: column; align-items: stretch; gap: 8px; }
 		.choices { order: -1; align-self: flex-end; }
 		.talk, .opt { font-size: 1.125rem; }
-		.avatars { grid-template-columns: repeat(3, 1fr); }
 	}
 </style>

@@ -2,13 +2,14 @@
 	import { goto } from '$app/navigation';
 	import { untrack } from 'svelte';
 	import { runBattle } from '#lib/battle.svelte.ts';
-	import Creature from '#lib/components/Creature.svelte';
+	import Item from '#lib/components/Item.svelte';
+	import Mon from '#lib/components/Mon.svelte';
 	import CategoryBadge from '#lib/components/CategoryBadge.svelte';
 	import Icon from '#lib/components/Icon.svelte';
 	import Modal from '#lib/components/Modal.svelte';
-	import Sprite from '#lib/components/Sprite.svelte';
+	import Person from '#lib/components/Person.svelte';
 	import { AVATAR_COUNT, CATEGORY_COLORS, CATEGORY_ICONS, LEVEL_LABEL, THEMES } from '#lib/defaults.ts';
-	import { creatureOf } from '#lib/creatures.ts';
+	import { elementOf, monFor, ORANG } from '#lib/makhluk.ts';
 	import { pwa } from '#lib/pwa.svelte.ts';
 	import { SORT_LABEL } from '#lib/engine.ts';
 	import { sfx } from '#lib/sfx.ts';
@@ -95,7 +96,7 @@
 	<h1 class="title">Pengaturan</h1>
 
 	<section class="win" id="tampilan">
-		<h2><Icon name="colors-swatch" />Tampilan</h2>
+		<h2><Item id="lentera" size={32} />Tampilan</h2>
 		<div class="themes" role="group" aria-label="Tema">
 			{#each THEMES as t}
 				<button aria-pressed={app.settings.theme === t.key} onclick={() => { sfx('tap'); void app.saveSettings({ theme: t.key }); }}>
@@ -106,6 +107,8 @@
 		<label class="switch"><span>Efek suara 8-bit</span><input type="checkbox" checked={app.settings.sound} onchange={(e) => { void app.saveSettings({ sound: e.currentTarget.checked }); sfx('tap'); }} /></label>
 		<label class="switch"><span>Animasi<small class="muted">Matikan bila gerakan membuat pusing</small></span><input type="checkbox" checked={app.settings.motion} onchange={(e) => app.saveSettings({ motion: e.currentTarget.checked })} /></label>
 		<label class="switch"><span>Desa di halaman Tugas</span><input type="checkbox" checked={app.settings.village} onchange={(e) => app.saveSettings({ village: e.currentTarget.checked })} /></label>
+		<label class="switch"><span>Makhluk di tiap tanggal kalender</span><input type="checkbox" checked={app.settings.calendarMon} onchange={(e) => app.saveSettings({ calendarMon: e.currentTarget.checked })} /></label>
+		<a class="btn" href="/makhluk">Pilih makhluk yang tampil</a>
 		<div class="line">
 			<label class="field"><span>Transisi masuk</span><select class="input" value={app.settings.transition} onchange={(e) => app.saveSettings({ transition: e.currentTarget.value as Settings['transition'] })}>{#each TRANSITIONS as [k, v]}<option value={k}>{v}</option>{/each}</select></label>
 			<button class="btn" onclick={tryTransition}>Coba</button>
@@ -113,19 +116,19 @@
 	</section>
 
 	<section class="win" id="todo">
-		<h2><Icon name="sort" />To-do dan urutan</h2>
+		<h2><Item id="kompas" size={32} />To-do dan urutan</h2>
 		<label class="field"><span>Urutan bawaan</span><select class="input" value={app.settings.sort} onchange={(e) => app.saveSettings({ sort: e.currentTarget.value as SortKey })}>{#each Object.entries(SORT_LABEL) as [k, v]}<option value={k}>{v}</option>{/each}</select></label>
 		<label class="field"><span>Kategori bawaan untuk to-do baru</span><select class="input" value={app.settings.defaultCategory ?? ''} onchange={(e) => app.saveSettings({ defaultCategory: e.currentTarget.value || null })}><option value="">Biasa Saja, bila ada</option>{#each app.categories as c}<option value={c.id}>{c.name}</option>{/each}</select></label>
 		<label class="field"><span>Kalender dimulai hari</span><select class="input" value={String(app.settings.weekStart)} onchange={(e) => app.saveSettings({ weekStart: +e.currentTarget.value as 0 | 1 })}><option value="1">Senin</option><option value="0">Minggu</option></select></label>
 	</section>
 
 	<section class="win wide" id="kategori">
-		<div class="cap"><h2><Icon name="label" />Kategori</h2><button class="btn small primary" onclick={() => { sfx('open'); catError = ''; editing = { name: '', color: CATEGORY_COLORS[5], icon: 'star', level: 2 }; }}><Icon name="plus" size={18} />Kategori baru</button></div>
-		<p class="muted">Tingkat kepentingan menentukan urutan "Kategori paling mendesak". Ikon menentukan makhluk yang muncul.</p>
+		<div class="cap"><h2><Item id="permata-daun" size={32} />Kategori</h2><button class="btn small primary" onclick={() => { sfx('open'); catError = ''; editing = { name: '', color: CATEGORY_COLORS[5], icon: 'star', level: 2 }; }}><Icon name="plus" size={18} />Kategori baru</button></div>
+		<p class="muted">Tingkat kepentingan menentukan urutan "Kategori paling mendesak". Ikon menentukan elemen makhluk yang muncul.</p>
 		<ul class="cats">
 			{#each app.categories as c (c.id)}
 				<li>
-					<Creature row={creatureOf(c).row} size={40} play={false} />
+					<Mon id={monFor({ id: c.id, creature: null, repeat: null }, '', c).id} size={48} />
 					<CategoryBadge cat={c} />
 					<span class="muted">{LEVEL_LABEL[c.level]}, {used(c.id)} to-do</span>
 					<button class="btn small square" aria-label="Ubah {c.name}" onclick={() => { sfx('open'); catError = ''; editing = { ...c }; }}><Icon name="pencil" size={18} /></button>
@@ -136,14 +139,14 @@
 	</section>
 
 	<section class="win" id="pengingat">
-		<h2><Icon name="bell" />Pengingat</h2>
+		<h2><Item id="genta" size={32} />Pengingat</h2>
 		{#if permission === 'unsupported'}<p class="muted">Browser ini tidak mendukung notifikasi. Pengingat tetap muncul di dalam aplikasi.</p>
 		{:else}<label class="switch"><span>Notifikasi perangkat</span><input type="checkbox" checked={app.settings.notify && permission === 'granted'} onchange={async (e) => { const el = e.currentTarget; await toggleNotify(el.checked); el.checked = app.settings.notify && permission === 'granted'; }} /></label>{/if}
 		<p class="muted">Pengingat berbunyi selama PokéDo terbuka di browser, termasuk di tab lain. Bila browser ditutup, pengingat tidak bisa muncul.</p>
 	</section>
 
 	<section class="win" id="spreadsheet">
-		<h2><Icon name="grid" />Google Spreadsheet</h2>
+		<h2><Item id="peta" size={32} />Google Spreadsheet</h2>
 		{#if app.sheets}
 			<p>Terhubung. Setiap perubahan terkirim otomatis beberapa detik kemudian.</p>
 			<p class="muted">{app.syncState === 'busy' ? 'Sedang mengirim...' : app.syncState === 'waiting' ? 'Menunggu perubahan selesai...' : synced ? `Terakhir dikirim ${synced}.` : 'Belum pernah dikirim.'}</p>
@@ -156,7 +159,7 @@
 	</section>
 
 	<section class="win wide" id="aplikasi">
-		<h2><Icon name="download" />Aplikasi di HP</h2>
+		<h2><Item id="tas" size={32} />Aplikasi di HP</h2>
 		{#if pwa.installed}<p>PokéDo sudah terpasang dan sedang dibuka sebagai aplikasi.</p>
 		{:else if pwa.canInstall}<p>Pasang PokéDo ke layar utama supaya terbuka penuh tanpa bilah alamat.</p><button class="btn primary" onclick={() => pwa.install()}><Icon name="download" size={20} />Pasang aplikasi</button>
 		{:else if pwa.ios}<p>Buka halaman ini di Safari, tekan tombol <strong>Bagikan</strong>, lalu pilih <strong>Tambahkan ke Layar Utama</strong>.</p>
@@ -165,11 +168,11 @@
 	</section>
 
 	<section class="win wide" id="akun">
-		<h2><Icon name="user" />Akun</h2>
+		<h2><Item id="lencana" size={32} />Akun</h2>
 		<div class="two">
 			<form onsubmit={saveProfile}>
 				<fieldset><legend class="label">Karakter</legend>
-					<div class="avatars">{#each { length: AVATAR_COUNT } as _, i}<label class={{ on: avatar === i }}><input class="sr" type="radio" name="avatar" value={i} bind:group={avatar} /><Sprite sheet="avatars" frame={i} size={56} label="Karakter {i + 1}" /></label>{/each}</div>
+					<div class="avatars">{#each { length: AVATAR_COUNT } as _, i}<label class={{ on: avatar === i }}><input class="sr" type="radio" name="avatar" value={i} bind:group={avatar} /><Person who={i} head size={76} /><small>{ORANG[i].nama}</small></label>{/each}</div>
 				</fieldset>
 				<label class="field"><span>Nama</span><input class="input" bind:value={name} required maxlength="24" /></label>
 				<p class="muted">Email: {app.user.email}</p>
@@ -190,7 +193,7 @@
 {#if editing}
 	<Modal title={editing.id ? 'Ubah kategori' : 'Kategori baru'} onclose={() => (editing = null)} width={460}>
 		<form onsubmit={saveCat}>
-			<div class="prev"><Creature row={creatureOf(editing).row} size={80} label={creatureOf(editing).name} /><strong>{creatureOf(editing).name}</strong><CategoryBadge cat={{ id: '', ...editing, name: editing.name || 'Contoh' }} /></div>
+			<div class="prev"><Mon id={monFor({ id: editing.icon, creature: null, repeat: null }, '', editing).id} size={96} /><strong>Elemen {elementOf(editing)}</strong><CategoryBadge cat={{ id: '', ...editing, name: editing.name || 'Contoh' }} /></div>
 			<label class="field"><span>Nama</span><input class="input" bind:value={editing.name} maxlength="24" /></label>
 			<fieldset><legend class="label">Warna</legend><div class="pick">{#each CATEGORY_COLORS as c}<button type="button" class="color" style="background:{c}" aria-label="Warna {c}" aria-pressed={editing.color === c} onclick={() => (editing!.color = c)}></button>{/each}</div></fieldset>
 			<fieldset><legend class="label">Ikon</legend><div class="pick">{#each CATEGORY_ICONS as i}<button type="button" class="icon" aria-label="Ikon {i}" aria-pressed={editing.icon === i} onclick={() => (editing!.icon = i)}><Icon name={i} /></button>{/each}</div></fieldset>

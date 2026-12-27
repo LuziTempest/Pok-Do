@@ -5,7 +5,8 @@
 	import { sfx } from '#lib/sfx.ts';
 	import { useApp } from '#lib/store.svelte.ts';
 	import Icon from './Icon.svelte';
-	import Sprite from './Sprite.svelte';
+	import Item from './Item.svelte';
+	import Person from './Person.svelte';
 
 	let { onlogout }: { onlogout: () => void } = $props();
 	const app = useApp();
@@ -16,13 +17,13 @@
 	const left = $derived(today.filter((o) => o.status !== 'done').length);
 	const missed = $derived(app.list.filter((o) => o.status === 'missed').length);
 	const links = [
-		{ href: '/tugas', icon: 'list-box', label: 'Tugas' },
-		{ href: '/kalender', icon: 'calendar', label: 'Kalender' },
-		{ href: '/profil', icon: 'user', label: 'Profil dan laporan' },
-		{ href: '/profil#makhluk', icon: 'book-open', label: 'Buku makhluk' },
-		{ href: '/pengaturan#kategori', icon: 'label', label: 'Atur kategori' },
-		{ href: '/pengaturan#todo', icon: 'sort', label: 'Atur to-do dan urutan' },
-		{ href: '/pengaturan', icon: 'gear', label: 'Semua pengaturan' }
+		{ href: '/tugas', icon: 'gulungan', label: 'Tugas' },
+		{ href: '/kalender', icon: 'peta', label: 'Kalender' },
+		{ href: '/profil', icon: 'lencana', label: 'Profil dan laporan' },
+		{ href: '/makhluk', icon: 'buku', label: 'Makhluk dan desa' },
+		{ href: '/pengaturan#kategori', icon: 'permata-daun', label: 'Atur kategori' },
+		{ href: '/pengaturan#todo', icon: 'kompas', label: 'Atur to-do dan urutan' },
+		{ href: '/pengaturan', icon: 'tas', label: 'Semua pengaturan' }
 	];
 
 	function set(v: boolean) {
@@ -43,7 +44,7 @@
 	<button class="veil" tabindex="-1" aria-label="Tutup dashboard" onclick={() => set(false)}></button>
 	<div class="win panel" id="dashboard" role="region" aria-label="Dashboard">
 		<div class="who">
-			<Sprite sheet="avatars" frame={app.user.avatar} size={64} />
+			<Person who={app.user.avatar} head size={76} />
 			<div>
 				<strong>{app.user.name}</strong>
 				<span class="muted">Level {app.level}</span>
@@ -53,7 +54,7 @@
 		<p class="sum">{left ? `${left} tugas menunggu hari ini` : 'Hari ini sudah beres'}{missed ? `, ${missed} terlewat` : ''}.</p>
 		<nav aria-label="Menu dashboard">
 			{#each links as l}
-				<a href={l.href} aria-current={page.url.pathname === l.href ? 'page' : undefined} onclick={() => set(false)}><Icon name={l.icon} size={20} />{l.label}</a>
+				<a href={l.href} aria-current={page.url.pathname === l.href ? 'page' : undefined} onclick={() => set(false)}><Item id={l.icon} size={32} />{l.label}</a>
 			{/each}
 		</nav>
 		<div class="tema">
@@ -82,7 +83,7 @@
 	.panel { position: fixed; left: 12px; bottom: calc(82px + var(--safe-b)); z-index: 40; width: min(320px, calc(100vw - 30px)); max-height: calc(100dvh - 104px); overflow-y: auto; padding: 14px; display: grid; gap: 9px; animation: up 0.16s steps(4); transform-origin: left bottom; }
 	@keyframes up { from { transform: translateY(24px) scaleY(0.4); opacity: 0.3; } }
 	.who { display: flex; align-items: center; gap: 12px; }
-	.who > :global(.sprite) { background-color: var(--frame-soft); }
+	.who > :global(.p) { background-color: var(--frame-soft); }
 	.who div { flex: 1; min-width: 0; display: grid; }
 	.who strong { font-size: 1.25rem; overflow-wrap: anywhere; line-height: 1.15; }
 	.xp { height: 9px; margin-top: 5px; padding: 2px; background: #2b2d42; }

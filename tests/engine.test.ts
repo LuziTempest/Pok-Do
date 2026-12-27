@@ -6,7 +6,7 @@ import type { OccState, Repeat, Todo } from '../src/lib/types.ts';
 const now = { date: '2026-12-27', time: '10:00' }; // hari Minggu
 const rep = (r: Partial<Repeat>): Repeat => ({ kind: 'daily', interval: 1, unit: 'week', days: [], until: null, dom: null, ...r });
 const todo = (t: Partial<Todo> = {}): Todo => ({
-	id: 'a', title: 'A', notes: '', categoryId: null, date: now.date, deadline: null, repeat: null, reminders: [], createdAt: '',
+	id: 'a', title: 'A', notes: '', categoryId: null, date: now.date, deadline: null, repeat: null, reminders: [], creature: null, createdAt: '',
 	subtasks: ['x', 'y', 'z'].map((id) => ({ id, title: id })), ...t
 });
 const st = (done: string[], extra: Partial<OccState> = {}): OccState => ({ todoId: 'a', occ: 'single', done, status: null, completedAt: null, ...extra });

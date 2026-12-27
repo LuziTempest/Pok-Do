@@ -9,9 +9,12 @@ import { self } from '$app/service-worker';
 const FILES = `pokedo-files-${version}`;
 /** Halaman terakhir; ikut dihapus saat keluar akun (lihat #lib/offline.ts) */
 const PAGES = 'pokedo-pages';
+/** Gambar makhluk disimpan saat pertama kali tampil, supaya pemasangan tetap ringan. */
+const ART = 'pokedo-gambar-1';
 const SHELL = '/tugas';
-const APP = ['/tugas', '/kalender', '/profil', '/pengaturan'];
-const files = [...immutable, ...assets].map((f) => new URL(f.path, self.location.origin + '/').pathname);
+const APP = ['/tugas', '/kalender', '/makhluk', '/profil', '/pengaturan'];
+const lazy = (path: string) => path.includes('/nm/makhluk/') || path.includes('/nm/langka/');
+const files = [...immutable, ...assets].map((f) => new URL(f.path, self.location.origin + '/').pathname).filter((p) => !lazy(p));
 
 self.addEventListener('install', (e) => {
 	e.waitUntil(caches.open(FILES).then((c) => c.addAll(files)));
@@ -20,7 +23,7 @@ self.addEventListener('install', (e) => {
 self.addEventListener('activate', (e) => {
 	e.waitUntil(
 		(async () => {
-			for (const key of await caches.keys()) if (key !== FILES && key !== PAGES) await caches.delete(key);
+			for (const key of await caches.keys()) if (key !== FILES && key !== PAGES && key !== ART) await caches.delete(key);
 			await self.clients.claim();
 		})()
 	);
@@ -50,6 +53,17 @@ self.addEventListener('fetch', (e) => {
 	const url = new URL(e.request.url);
 	if (url.origin !== self.location.origin) return;
 	if (e.request.mode === 'navigate') return e.respondWith(openPage(e.request, url.pathname));
+	if (lazy(url.pathname)) {
+		return e.respondWith(
+			caches.open(ART).then(async (cache) => {
+				const hit = await cache.match(url.pathname, { ignoreVary: true });
+				if (hit) return hit;
+				const res = await fetch(e.request);
+				if (res.ok) await cache.put(url.pathname, res.clone());
+				return res;
+			})
+		);
+	}
 	// ignoreVary: permintaan modul membawa header Origin, sedangkan salinan di cache tidak.
 	if (files.includes(url.pathname) || url.pathname.includes('/immutable/')) {
 		e.respondWith(caches.match(e.request, { ignoreSearch: true, ignoreVary: true }).then((hit) => hit ?? fetch(e.request)));

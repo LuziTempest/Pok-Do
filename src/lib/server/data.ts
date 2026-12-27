@@ -7,7 +7,7 @@ import type { Category, OccState, SessionUser, Todo, TodoInput } from '../types.
 
 const toTodo = (r: any): Todo => ({
 	id: r.id, title: r.title, notes: r.notes, categoryId: r.category_id, subtasks: r.subtasks, date: r.date,
-	deadline: r.deadline, repeat: r.repeat, reminders: r.reminders, createdAt: new Date(r.created_at).toISOString()
+	deadline: r.deadline, repeat: r.repeat, reminders: r.reminders, creature: r.creature ?? null, createdAt: new Date(r.created_at).toISOString()
 });
 
 export async function loadAll(userId: string) {
@@ -31,10 +31,10 @@ async function checkCategory(userId: string, id: string | null) {
 
 async function insertTodo(userId: string, t: TodoInput): Promise<Todo> {
 	const [row] = await sql(
-		`INSERT INTO todos (id, user_id, category_id, title, notes, subtasks, date, deadline, repeat, reminders)
-		 VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10) RETURNING *`,
+		`INSERT INTO todos (id, user_id, category_id, title, notes, subtasks, date, deadline, repeat, reminders, creature)
+		 VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11) RETURNING *`,
 		[randomUUID(), userId, await checkCategory(userId, t.categoryId), t.title, t.notes, JSON.stringify(t.subtasks), t.date,
-			t.deadline && JSON.stringify(t.deadline), t.repeat && JSON.stringify(t.repeat), JSON.stringify(t.reminders)]
+			t.deadline && JSON.stringify(t.deadline), t.repeat && JSON.stringify(t.repeat), JSON.stringify(t.reminders), t.creature]
 	);
 	return toTodo(row);
 }
@@ -66,10 +66,10 @@ export async function updateTodo(user: SessionUser, id: string, t: TodoInput) {
 	}
 
 	const [saved] = await sql(
-		`UPDATE todos SET category_id=$3, title=$4, notes=$5, subtasks=$6, date=$7, deadline=$8, repeat=$9, reminders=$10
+		`UPDATE todos SET category_id=$3, title=$4, notes=$5, subtasks=$6, date=$7, deadline=$8, repeat=$9, reminders=$10, creature=$11
 		 WHERE id = $1 AND user_id = $2 RETURNING *`,
 		[id, user.id, await checkCategory(user.id, t.categoryId), t.title, t.notes, JSON.stringify(t.subtasks), t.date,
-			t.deadline && JSON.stringify(t.deadline), t.repeat && JSON.stringify(t.repeat), JSON.stringify(t.reminders)]
+			t.deadline && JSON.stringify(t.deadline), t.repeat && JSON.stringify(t.repeat), JSON.stringify(t.reminders), t.creature]
 	);
 	if (!old.repeat !== !t.repeat) {
 		// Centangan yang sudah ada ikut pindah saat tugas berubah dari sekali menjadi berulang atau sebaliknya.

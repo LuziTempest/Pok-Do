@@ -1,7 +1,7 @@
 import { getContext, setContext } from 'svelte';
-import { CREATURES, creatureOf, GROW_AT, type Creature } from './creatures.ts';
+import { BY_ID, monFor, RARE_AT, STARTERS, TEAM_MAX, type Makhluk } from './makhluk.ts';
 import { addDays, localNow, type Now } from './dates.ts';
-import { expand, mainList, SELF, stateKey, type StateMap } from './engine.ts';
+import { expand, mainList, nextOccurrence, SELF, stateKey, type StateMap } from './engine.ts';
 import { forget, readQueue, savePage, writeData, writeQueue, type AppData } from './offline.ts';
 import { setSound, sfx } from './sfx.ts';
 import type { Category, Manual, OccState, Occurrence, SessionUser, Settings, Status, Todo, TodoInput } from './types.ts';
@@ -17,11 +17,9 @@ export interface Toast {
 	kind: 'ok' | 'error' | 'win';
 }
 export interface Encounter {
-	mode: 'appear' | 'catch' | 'grow';
-	row: number;
-	grown: boolean;
-	name: string;
-	before: string;
+	mode: 'appear' | 'catch' | 'rare';
+	mon: Makhluk;
+	rare: boolean;
 	title: string;
 }
 export interface Ring {
@@ -73,13 +71,22 @@ export class AppStore {
 	});
 	/** Buku makhluk: berapa tugas selesai untuk tiap makhluk */
 	dex = $derived.by(() => {
-		const count = new Map<number, number>();
+		const count = new Map<string, number>();
 		for (const o of this.history) {
 			if (o.status !== 'done') continue;
-			const row = this.creature(o.todo).row;
-			count.set(row, (count.get(row) ?? 0) + 1);
+			const { id } = this.#monOf(o);
+			// Yang terakhir tertangkap berada di urutan akhir.
+			const n = (count.get(id) ?? 0) + 1;
+			count.delete(id);
+			count.set(id, n);
 		}
-		return CREATURES.map((creature) => ({ creature, count: count.get(creature.row) ?? 0, grown: (count.get(creature.row) ?? 0) >= GROW_AT }));
+		return count;
+	});
+	/** Makhluk yang tampil di desa: pilihan sendiri, atau yang terakhir tertangkap */
+	team = $derived.by(() => {
+		const chosen = this.settings.team.filter((id) => BY_ID.has(id));
+		if (chosen.length) return chosen;
+		return [...new Set([...[...this.dex.keys()].reverse().slice(0, 5), ...STARTERS])].slice(0, 5);
 	});
 	xp = $derived(
 		Object.values(this.states).reduce((sum, s) => sum + (s.completedAt ? 20 : 0) + s.done.filter((d) => d !== SELF).length * 5, 0)
@@ -162,13 +169,24 @@ export class AppStore {
 		return p;
 	}
 
-	creature = (todo: Todo): Creature => creatureOf(this.cats.get(todo.categoryId ?? ''));
+	#monOf = (o: Pick<Occurrence, 'todo' | 'date'>) => monFor(o.todo, o.date, this.cats.get(o.todo.categoryId ?? ''));
+	rare = (id: string) => (this.dex.get(id) ?? 0) >= RARE_AT;
+	mon = (o: Pick<Occurrence, 'todo' | 'date'>) => {
+		const mon = this.#monOf(o);
+		return { mon, rare: this.rare(mon.id) };
+	};
+	monById = (id: string) => BY_ID.get(id);
+	toggleTeam(id: string) {
+		const team = this.settings.team.length ? this.settings.team : this.team;
+		if (!team.includes(id) && team.length >= TEAM_MAX) return this.toast(`Maksimal ${TEAM_MAX} makhluk di desa. Lepas satu dulu.`, 'error');
+		void this.saveSettings({ team: team.includes(id) ? team.filter((x) => x !== id) : [...team, id] });
+	}
 
 	#encounterTimer: ReturnType<typeof setTimeout> | undefined;
-	meet(mode: Encounter['mode'], todo: Todo) {
-		const { creature: c, grown } = this.dex[this.creature(todo).row];
+	meet(mode: Encounter['mode'], o: Pick<Occurrence, 'todo' | 'date'>) {
+		const { mon, rare } = this.mon(o);
 		clearTimeout(this.#encounterTimer);
-		this.encounter = { mode, row: c.row, grown, name: grown ? c.grown : c.name, before: c.name, title: todo.title };
+		this.encounter = { mode, mon, rare, title: o.todo.title };
 		this.#encounterTimer = setTimeout(() => (this.encounter = null), mode === 'appear' ? 3000 : 2600);
 	}
 
@@ -207,7 +225,7 @@ export class AppStore {
 		sfx('alarm');
 		this.ring = r;
 		if (this.settings.notify && 'Notification' in window && Notification.permission === 'granted') {
-			const opts = { body: r.o.total > 1 ? `Progres ${r.o.done}/${r.o.total}. Ayo lanjutkan!` : 'Waktunya dikerjakan!', icon: '/sprites/icon-192.png', tag: r.o.key };
+			const opts = { body: r.o.total > 1 ? `Progres ${r.o.done}/${r.o.total}. Ayo lanjutkan!` : 'Waktunya dikerjakan!', icon: '/nm/icon-192.png', tag: r.o.key };
 			navigator.serviceWorker?.getRegistration().then((reg) => { if (reg) return reg.showNotification(r.o.todo.title, opts); new Notification(r.o.todo.title, opts); }).catch(() => {});
 		}
 	}
@@ -240,7 +258,7 @@ export class AppStore {
 			const t = await this.#write(() => api<Todo>('/api/todos', 'POST', input));
 			this.todos = [...this.todos, t];
 			sfx('burst');
-			this.meet('appear', t);
+			this.meet('appear', { todo: t, date: nextOccurrence(t, t.date) ?? t.date });
 		}
 		this.queueSync();
 	}
@@ -272,13 +290,12 @@ export class AppStore {
 		const full = this.#ids(o).every((id) => done.includes(id)) && status === null;
 		const next: OccState = { todoId: o.todo.id, occ: o.occ, done, status, completedAt: full ? (before?.completedAt ?? `${this.now.date}T${this.now.time}`) : null };
 		const levelBefore = this.level;
-		const row = this.creature(o.todo).row;
-		const grownBefore = this.dex[row].grown;
+		const { mon, rare: rareBefore } = this.mon(o);
 		this.states = { ...this.states, [key]: next };
 		this.#setQueue({ ...this.queued, [key]: next });
 		if (full && !before?.completedAt) {
 			sfx('done');
-			this.meet(!grownBefore && this.dex[row].grown ? 'grow' : 'catch', o.todo);
+			this.meet(!rareBefore && this.rare(mon.id) ? 'rare' : 'catch', o);
 			if (this.level > levelBefore) this.toast(`Naik ke level ${this.level}!`, 'win');
 		}
 		try {

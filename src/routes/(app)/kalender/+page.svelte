@@ -2,10 +2,12 @@
 	import { goto } from '$app/navigation';
 	import { page } from '$app/state';
 	import Icon from '#lib/components/Icon.svelte';
-	import Sprite from '#lib/components/Sprite.svelte';
+	import Item from '#lib/components/Item.svelte';
+	import Mon from '#lib/components/Mon.svelte';
 	import TodoCard from '#lib/components/TodoCard.svelte';
 	import { addDays, DAY_NAMES, DAY_SHORT, dayOfMonth, fmtLong, isDate, MONTHS, MONTHS_SHORT, startOfWeek, ymd } from '#lib/dates.ts';
 	import { coversDay, expand, sortOccurrences } from '#lib/engine.ts';
+	import { ELEMEN, monOfDay } from '#lib/makhluk.ts';
 	import { sfx } from '#lib/sfx.ts';
 	import { useApp } from '#lib/store.svelte.ts';
 	import type { Occurrence } from '#lib/types.ts';
@@ -63,6 +65,8 @@
 		return groups;
 	});
 	let shown = $state(6);
+	const guard = $derived(monOfDay(picked ?? app.now.date));
+	let over = $state('');
 
 	function move(n: number) {
 		sfx('tap');
@@ -88,6 +92,7 @@
 			<button class="btn small square" aria-label="Bulan sebelumnya" onclick={() => move(-1)}><Icon name="chevron-left" /></button>
 			<h1><button aria-expanded={choosing} onclick={() => { sfx('tap'); choosing = !choosing; }}>{MONTHS[view.m]} {view.y}<Icon name={choosing ? 'chevron-up' : 'chevron-down'} /></button></h1>
 			<button class="btn small square" aria-label="Bulan berikutnya" onclick={() => move(1)}><Icon name="chevron-right" /></button>
+			<button class="btn small show" aria-pressed={app.settings.calendarMon} onclick={() => { sfx('tap'); void app.saveSettings({ calendarMon: !app.settings.calendarMon }); }}><Icon name={app.settings.calendarMon ? 'eye' : 'eye-off'} size={18} /><span>Makhluk</span></button>
 			{#if !isNow || picked}<button class="btn small gold now" onclick={() => { view = { y: +app.now.date.slice(0, 4), m: +app.now.date.slice(5, 7) - 1 }; pick(null); }}>Bulan ini</button>{/if}
 		</div>
 		{#if choosing}
@@ -104,12 +109,14 @@
 					<div class="week">
 						{#each w as d}
 							{const items = $derived(byDay.get(d) ?? [])}
+							{const day = $derived(monOfDay(d))}
 							{const open = $derived(items.filter((o) => o.status !== 'done' && o.status !== 'cancelled'))}
-							<button class={['day', { out: +d.slice(5, 7) - 1 !== view.m, past: d < app.now.date, today: d === app.now.date, has: items.length }]} aria-pressed={picked === d} aria-label={label(d)} title={DAY_NAMES[new Date(d + 'T00:00Z').getUTCDay()]} onclick={() => pick(picked === d ? null : d)}>
+							<button class={['day', { out: +d.slice(5, 7) - 1 !== view.m, past: d < app.now.date, today: d === app.now.date, has: items.length }]} aria-pressed={picked === d} aria-label={label(d)} title={DAY_NAMES[new Date(d + 'T00:00Z').getUTCDay()]} onpointerenter={() => (over = d)} onpointerleave={() => (over = '')} onclick={() => pick(picked === d ? null : d)}>
 								<span class="n num">{dayOfMonth(d)}</span>
+								{#if app.settings.calendarMon}<span class="guard"><Mon id={day.mon.id} rare={day.rare} size={96} act={over === d || picked === d ? 'serang' : 'diam'} /></span>{/if}
 								{#if items.length}
-									<span class={['orb', { clear: !open.length }]}><Sprite sheet="orb" size={24} />{#if items.length > 1}<b class="num">{items.length}</b>{/if}</span>
-									<span class="lines">{#each items.slice(0, 2) as o}<i class={{ struck: o.status === 'done' || o.status === 'cancelled' }} style="--c:{app.cats.get(o.todo.categoryId ?? '')?.color ?? '#5a5e78'}">{o.todo.title}</i>{/each}</span>
+									<span class={['orb', { clear: !open.length }]}>{#if open.length}<i class="gem"></i><b class="num">{open.length}</b>{:else}<Item id="lencana" size={24} />{/if}</span>
+									<span class="lines">{#each (app.settings.calendarMon ? items.slice(0, 1) : items.slice(0, 2)) as o}<i class={{ struck: o.status === 'done' || o.status === 'cancelled' }} style="--c:{app.cats.get(o.todo.categoryId ?? '')?.color ?? '#5a5e78'}">{o.todo.title}</i>{/each}</span>
 								{/if}
 							</button>
 						{/each}
@@ -119,13 +126,25 @@
 		{/key}
 	</section>
 
+	{#if app.settings.calendarMon}
+		<section class="win keeper">
+			{#key guard.mon.id}<Mon id={guard.mon.id} rare={guard.rare} size={96} act="serang" />{/key}
+			<div>
+				<p class="muted">Penjaga tanggal {dayOfMonth(picked ?? app.now.date)} {MONTHS[+(picked ?? app.now.date).slice(5, 7) - 1]}</p>
+				<p class="name"><strong>{guard.mon.nama}</strong>{#if guard.rare}<span class="tag rare">Langka</span>{/if}<span class="tag" style="--c:{ELEMEN[guard.mon.elemen].color}">{guard.mon.elemen}</span></p>
+				<p>{guard.mon.konsep}</p>
+			</div>
+			<button class="btn small" onclick={() => app.toggleTeam(guard.mon.id)}>{app.settings.team.includes(guard.mon.id) ? 'Lepas dari desa' : 'Ajak ke desa'}</button>
+		</section>
+	{/if}
+
 	<section class="list" aria-live="polite">
 		{#if picked}
 			<div class="top"><h2>{fmtLong(picked)}</h2><button class="btn small" onclick={() => pick(null)}>Lihat semua yang mendatang</button></div>
 			{#key picked}
 				<div class="cards">
 					{#each dayList as o (o.key)}<TodoCard {o} />{:else}
-						<div class="win none"><Sprite sheet="dodo" size={56} /><p class="muted">Tidak ada to-do di tanggal ini.</p></div>
+						<div class="win none"><Mon id="39-kelincawan" /><p class="muted">Tidak ada to-do di tanggal ini.</p></div>
 					{/each}
 				</div>
 			{/key}
@@ -136,7 +155,7 @@
 				<h3>{g.day === app.now.date ? 'Hari ini' : fmtLong(g.day)}</h3>
 				<div class="cards">{#each g.items as o (o.key)}<TodoCard {o} />{/each}</div>
 			{:else}
-				<div class="win none"><Sprite sheet="dodo" size={56} /><p class="muted">Belum ada to-do untuk hari ini dan {AHEAD} hari ke depan.</p></div>
+				<div class="win none"><Mon id="39-kelincawan" /><p class="muted">Belum ada to-do untuk hari ini dan {AHEAD} hari ke depan.</p></div>
 			{/each}
 			{#if agenda.length > shown}<button class="btn" onclick={() => (shown += 10)}>Tampilkan hari berikutnya</button>{/if}
 		{/if}
@@ -144,12 +163,12 @@
 </main>
 
 <style>
-	.page { max-width: 1000px; }
+	.page { max-width: 1080px; }
 	.cal { padding: 16px 18px 18px; }
 	.bar { display: flex; align-items: center; gap: 8px; }
 	h1 { font-size: clamp(0.8125rem, 3vw, 1.125rem); }
 	h1 button { display: flex; align-items: center; gap: 8px; min-height: 44px; padding: 4px 8px; }
-	.now { margin-left: auto; }
+	.show { margin-left: auto; }
 	.months { margin: 10px 0; padding: 12px; background: var(--paper-2); display: grid; gap: 10px; }
 	.months .chip { background-color: var(--paper); justify-content: center; }
 	.months .chip[aria-pressed='true'] { background-color: var(--frame); }
@@ -159,18 +178,30 @@
 	.head { margin: 12px 0 6px; text-align: center; font-weight: 700; }
 	.sun { color: var(--danger); }
 	.days { display: grid; gap: 4px; animation: rise 0.18s steps(4); }
-	.day { position: relative; min-height: 84px; padding: 5px 7px; display: flex; flex-direction: column; align-items: stretch; gap: 4px; text-align: left; background: var(--paper-2); overflow: hidden; }
+	.day { position: relative; min-height: 118px; padding: 5px 7px; display: flex; flex-direction: column; align-items: stretch; gap: 4px; text-align: left; background: var(--paper-2); overflow: hidden; }
 	.day.past { background: transparent; box-shadow: inset 0 0 0 2px var(--paper-2); }
 	.day.past .n { color: var(--ink-soft); }
 	.day.out { opacity: 0.45; }
+	.n, .orb, .lines { position: relative; z-index: 1; }
+	.guard { position: absolute; left: 50%; bottom: 4px; margin-left: -48px; }
+	.past .guard { filter: saturate(0.7); opacity: 0.78; }
+	.has .guard { bottom: 14px; }
 	.day:hover { background: var(--gold-soft); }
 	.n { font-size: 1.125rem; font-weight: 600; }
 	.today { box-shadow: inset 0 0 0 3px var(--frame); }
 	.today .n { align-self: flex-start; margin: -5px 0 0 -7px; padding: 2px 8px; background: var(--frame); color: var(--on-frame); }
 	.day[aria-pressed='true'] { background: var(--gold-soft); box-shadow: inset 0 0 0 4px var(--gold); }
-	.orb { position: absolute; right: 5px; top: 5px; }
-	.orb.clear { filter: grayscale(1); opacity: 0.6; }
-	.orb b { position: absolute; right: -3px; bottom: -6px; min-width: 16px; padding: 0 3px; background: #2b2d42; color: #fff; font-size: 0.8125rem; line-height: 16px; text-align: center; }
+	.orb { position: absolute; right: 4px; top: 4px; display: flex; align-items: center; }
+	.gem { width: 26px; height: 26px; margin-right: -7px; background: url(/nm/kristal/biasa.webp) 0 0 / 312px 26px; image-rendering: pixelated; animation: spin 0.9s steps(8) infinite; }
+	@keyframes spin { to { background-position-x: -208px; } }
+	.orb b { min-width: 18px; padding: 0 4px; background: #2b2d42; color: #fff; font-size: 0.9375rem; line-height: 18px; text-align: center; }
+	.keeper { margin-top: 18px; display: flex; flex-wrap: wrap; align-items: center; gap: 6px 16px; padding: 12px 18px; }
+	.keeper > div { flex: 1; min-width: 180px; }
+	.keeper strong { font-size: 1.375rem; }
+	.name { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; }
+	.tag { padding: 1px 8px 2px; background: var(--c); color: #fff; }
+	.rare { --c: #f0a020; color: #2b2d42; }
+	.show[aria-pressed='false'] { opacity: 0.75; }
 	.lines { display: grid; gap: 2px; margin-top: auto; }
 	.lines i { font-style: normal; font-size: 0.875rem; line-height: 1.25; padding: 0 5px; background: var(--c); color: #fff; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 	.struck { text-decoration: line-through; opacity: 0.65; }
@@ -185,10 +216,16 @@
 	@media (max-width: 640px) {
 		.cal { padding: 12px 11px 14px; }
 		.week, .days { gap: 3px; }
-		.day { min-height: 58px; padding: 3px 4px; }
+		.day { min-height: 74px; padding: 3px 4px; }
+		.guard, .has .guard { bottom: 0; scale: 0.6; transform-origin: 50% 100%; }
+		.show span { display: none; }
+		.now { padding: 5px 8px; }
 		.today .n { margin: -3px 0 0 -4px; padding: 1px 6px; }
 		.lines { display: none; }
-		.orb { top: auto; bottom: 5px; right: 50%; translate: 50% 0; }
+		.orb { right: 1px; top: 2px; }
+		.gem { display: none; }
+		.orb b { background: var(--frame); color: var(--on-frame); }
+		.today .n + .guard + .orb b { background: #2b2d42; color: #fff; }
 		.grid12 { grid-template-columns: repeat(4, 1fr); }
 	}
 </style>

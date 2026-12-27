@@ -50,29 +50,24 @@ Ikuti `integrations/google-sheets/PANDUAN.md`.
 
 ## Makhluk
 
-Ikon kategori menentukan makhluk yang muncul saat to-do dibuat. Makhluk tertangkap saat tugasnya selesai, dan tumbuh besar setelah 10 tugas. Daftarnya ada di `src/lib/creatures.ts`, dan koleksinya tampil di Profil serta berjalan di desa.
+Semua gambar berasal dari paket **Nusamakhluk** (46 makhluk, 8 karakter, kristal, item, bangunan, alam, dan efek).
+
+- Tiap to-do memunculkan satu makhluk. Elemennya mengikuti ikon kategori, atau pilih sendiri di form.
+- Makhluk tertangkap saat to-do selesai. Tangkap makhluk yang sama 5 kali untuk membuka warna langka.
+- Tiap tanggal di kalender dijaga makhluk yang berbeda dalam satu bulan.
+- Halaman Makhluk mengatur siapa yang tampil di desa, maksimal 8.
+- Di desa, ketuk tanah untuk berjalan, bangunan untuk masuk, dan makhluk untuk menyapa.
 
 ## Mengganti gambar
 
-Semua gambar ada di `static/sprites`. Ganti dengan PNG bernama dan berukuran sama:
+Gambar siap pakai ada di `static/nm`. Untuk membuat ulang dari paket aslinya:
 
-| File | Isi | Ukuran |
-| --- | --- | --- |
-| `logo.png` | Logo di header dan tab | 32x32 |
-| `icon-192.png`, `icon-512.png` | Ikon aplikasi, latar transparan | 192x192, 512x512 |
-| `maskable-192.png`, `maskable-512.png` | Ikon Android, latar penuh | 192x192, 512x512 |
-| `apple-touch-icon.png` | Ikon iPhone | 180x180 |
-| `orb.png` | Bola berputar, 8 kotak | 256x32 |
-| `orb-crack.png` | Bola retak, 3 kotak | 96x32 |
-| `thrower.png` | Pelempar, 6 gerakan untuk 6 karakter | 432x432 |
-| `walkers.png` | Karakter berjalan: depan, belakang, samping, untuk 6 karakter | 162x156 |
-| `creatures.png` | 8 makhluk: kecil dan besar, masing-masing 2 kotak | 160x320 |
-| `house.png`, `pond.png`, `fence.png`, `plants.png` | Desa: rumah, kolam, pagar, semak dan bunga | 76x60, 62x22, 16x14, 48x14 |
-| `dodo.png` | Maskot: 2 diam, senang, sedih | 128x32 |
-| `avatars.png` | 6 karakter profil | 192x32 |
-| `tree.png`, `cloud.png`, `tile.png` | Pohon, awan, ubin rumput | 32x44, 48x18, 32x32 |
+```
+pip install pillow
+python scripts/build-assets.py path/ke/nusamakhluk
+```
 
-`npm run sprites` membuat ulang semuanya dari `scripts/generate-sprites.py` dan menimpa gambar pengganti.
+Aturan elemen, kristal, dan latar ada di `src/lib/makhluk.ts`.
 
 ## Struktur
 
@@ -86,4 +81,4 @@ Semua gambar ada di `static/sprites`. Ganti dengan PNG bernama dan berukuran sam
 
 ## Lisensi aset
 
-Sprite dibuat khusus untuk proyek ini. Font Press Start 2P dan Jersey 10 berlisensi OFL. Ikon dari pixelarticons berlisensi MIT.
+Gambar berasal dari paket Nusamakhluk yang disediakan pemilik proyek. Font Press Start 2P dan Jersey 10 berlisensi OFL. Ikon dari pixelarticons berlisensi MIT.

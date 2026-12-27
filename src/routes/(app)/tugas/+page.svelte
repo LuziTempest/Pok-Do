@@ -1,6 +1,8 @@
 <script lang="ts">
 	import Icon from '#lib/components/Icon.svelte';
-	import Sprite from '#lib/components/Sprite.svelte';
+	import Item from '#lib/components/Item.svelte';
+	import Mon from '#lib/components/Mon.svelte';
+	import Person from '#lib/components/Person.svelte';
 	import TodoCard from '#lib/components/TodoCard.svelte';
 	import Village from '#lib/components/Village.svelte';
 	import TypeText from '#lib/components/TypeText.svelte';
@@ -38,14 +40,33 @@
 	const left = $derived(allToday.filter((o) => o.status !== 'done').length);
 	const line = $derived(
 		!app.todos.length
-			? `Halo ${app.user.name}! Belum ada to-do. Tekan bola di kanan bawah untuk membuat yang pertama.`
+			? `Halo ${app.user.name}! Belum ada to-do. Tulis di kolom cepat atau tekan kristal di kanan bawah untuk membuat yang pertama.`
 			: left
 				? `Ada ${left} tugas menunggu hari ini. Ayo mulai dari yang paling mendesak!`
 				: allToday.length
 					? 'Semua tugas hari ini selesai. Kerja bagus!'
 					: 'Hari ini kosong. Waktunya istirahat, atau siapkan tugas berikutnya.'
 	);
-	const mood = $derived(!left && allToday.length ? 2 : 0);
+	const finished = $derived(allToday.length - left);
+
+	// Tambah cepat: cukup judul, sisanya memakai pilihan bawaan.
+	let quick = $state('');
+	let adding = $state(false);
+	async function addQuick(e: SubmitEvent) {
+		e.preventDefault();
+		const title = quick.trim();
+		if (!title || adding) return;
+		adding = true;
+		try {
+			const base = app.settings.defaultCategory ?? app.categories.find((c) => c.name === 'Biasa Saja')?.id ?? null;
+			await app.saveTodo({ title: title.slice(0, 160), notes: '', categoryId: cat && cat !== 'none' ? cat : base, subtasks: [], date: app.now.date, deadline: null, repeat: null, reminders: [], creature: null });
+			quick = '';
+		} catch (err) {
+			app.fail(err);
+		} finally {
+			adding = false;
+		}
+	}
 
 	const cols = $derived([
 		{ key: 'prev' as const, name: 'Sebelumnya', items: prev, n: prevAll.length },
@@ -75,9 +96,11 @@
 	<h1 class="sr">Tugas</h1>
 	<section class="win hero">
 		<div class="say">
-			<Sprite sheet="dodo" size={56} frame={mood} play={mood ? undefined : 2} />
-			<div>
-			<p><TypeText text={line} speed={18} /></p>
+			<span class="face"><Person who="guntur" head size={76} /></span>
+			<div class="talk">
+				<b>Ki Guntur</b>
+				<p><TypeText text={line} speed={18} /></p>
+				{#if allToday.length}<div class="day"><span class="track" role="img" aria-label="{finished} dari {allToday.length} tugas hari ini selesai"><i style="width:{(finished / allToday.length) * 100}%"></i></span><span class="num">{finished}/{allToday.length} hari ini</span></div>{/if}
 			</div>
 		</div>
 	</section>
@@ -117,6 +140,12 @@
 				</div>
 				{#if !hidden(c.key)}
 				<div class="items" id="list-{c.key}">
+				{#if c.key === 'today'}
+					<form class="quick" onsubmit={addQuick}>
+						<input class="input" bind:value={quick} maxlength="160" placeholder="Tambah cepat untuk hari ini" aria-label="Tambah cepat untuk hari ini" />
+						<button class="btn square gold" aria-label="Tambah" disabled={adding || !quick.trim()}><Icon name="plus" /></button>
+					</form>
+				{/if}
 				{#if c.key === 'prev' && prevAll.length}
 					<div class="past" role="group" aria-label="Saring riwayat">
 						{#each [['all', 'Semua', prevAll.length], ['done', 'Selesai', count('done')], ['missed', 'Terlewat', count('missed')], ['cancelled', 'Batal', count('cancelled')]] as const as [k, label, n]}
@@ -127,7 +156,7 @@
 				{#each c.items.slice(0, limit[c.key]) as o (o.key)}
 					<TodoCard {o} />
 				{:else}
-					<div class="win none"><Sprite sheet="dodo" size={56} frame={c.key === 'today' ? 2 : 0} /><p class="muted">{filtering ? 'Tidak ada yang cocok dengan saringan.' : empty[c.key]}</p></div>
+					<div class="win none">{#if filtering}<Item id="kompas" size={64} />{:else}<Mon id={{ prev: '03-lampuhu', today: '39-kelincawan', next: '43-nagatuk' }[c.key]} />{/if}<p class="muted">{filtering ? 'Tidak ada yang cocok dengan saringan.' : empty[c.key]}</p></div>
 				{/each}
 				{#if c.items.length > limit[c.key]}
 					<button class="btn" onclick={() => (limit[c.key] += PAGE * 2)}>Tampilkan {c.items.length - limit[c.key]} lagi</button>
@@ -146,6 +175,14 @@
 	.joined .hero { margin-top: -14px; }
 	.say { display: flex; align-items: center; gap: 14px; padding: 9px 14px; }
 	.hero p { font-size: 1.1875rem; min-height: 1.4em; }
+	.face { flex: none; background: var(--frame-soft); box-shadow: 0 0 0 3px #2b2d42; }
+	.talk { flex: 1; min-width: 0; }
+	.talk b { font-weight: 400; color: var(--frame); }
+	.day { display: flex; align-items: center; gap: 12px; margin-top: 5px; }
+	.track { flex: 1; max-width: 420px; height: 14px; padding: 3px; background: #2b2d42; }
+	.track i { display: block; height: 100%; background: linear-gradient(#8ff0b0 40%, var(--st-done) 40%); transition: width 0.4s steps(10); }
+	.quick { display: flex; align-items: center; gap: 6px; }
+	.quick .input { background-color: var(--paper); }
 	.tools { display: grid; grid-template-columns: 1.4fr 1fr 1fr 1.4fr; gap: 10px; margin: 10px 3px 16px; align-items: center; }
 	.tools .input { background-color: var(--paper); }
 	.search { position: relative; display: block; }

@@ -1,6 +1,7 @@
 import { error } from '@sveltejs/kit';
 import { isDate, isTime } from '../dates.ts';
 import { AVATAR_COUNT, CATEGORY_COLORS, CATEGORY_ICONS, THEMES } from '../defaults.ts';
+import { BY_ID, TEAM_MAX } from '../makhluk.ts';
 import { SORT_LABEL } from '../engine.ts';
 import type { Category, Manual, Repeat, RepeatKind, Settings, TodoInput } from '../types.ts';
 
@@ -62,7 +63,8 @@ export function parseTodo(b: any): TodoInput {
 		title: text(b.title, 160, 'Judul', true),
 		notes: text(b.notes, 2000, 'Catatan'),
 		categoryId: typeof b.categoryId === 'string' ? b.categoryId : null,
-		subtasks, date, deadline, repeat, reminders
+		subtasks, date, deadline, repeat, reminders,
+		creature: typeof b.creature === 'string' && BY_ID.has(b.creature) ? b.creature : null
 	};
 }
 
@@ -90,7 +92,8 @@ export function parseCategory(b: any): Omit<Category, 'id'> {
 export function parseSettings(b: any): Partial<Settings> {
 	const out: Partial<Settings> = {};
 	if (THEMES.some((t) => t.key === b.theme)) out.theme = b.theme;
-	for (const k of ['sound', 'motion', 'notify', 'village', 'tools'] as const) if (typeof b[k] === 'boolean') out[k] = b[k];
+	for (const k of ['sound', 'motion', 'notify', 'village', 'tools', 'calendarMon'] as const) if (typeof b[k] === 'boolean') out[k] = b[k];
+	if (Array.isArray(b.team)) out.team = [...new Set(b.team as string[])].filter((id) => BY_ID.has(id)).slice(0, TEAM_MAX);
 	if (Array.isArray(b.hidden)) out.hidden = (['prev', 'today', 'next'] as const).filter((g) => b.hidden.includes(g));
 	if (b.weekStart === 0 || b.weekStart === 1) out.weekStart = b.weekStart;
 	if (typeof b.sort === 'string' && Object.hasOwn(SORT_LABEL, b.sort)) out.sort = b.sort as Settings['sort'];

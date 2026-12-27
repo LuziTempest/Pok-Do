@@ -2,7 +2,7 @@ import type { Category, Settings, ThemeKey } from './types.ts';
 
 export const DEFAULT_SETTINGS: Settings = {
 	theme: 'zamrud', sound: true, motion: true, weekStart: 1, sort: 'priority',
-	defaultCategory: null, transition: 'random', village: true, tools: true, hidden: [], notify: false, tz: 'Asia/Jakarta'
+	defaultCategory: null, transition: 'random', village: true, calendarMon: true, team: [], tools: true, hidden: [], notify: false, tz: 'Asia/Jakarta'
 };
 
 export const THEMES: { key: ThemeKey; name: string; swatch: [string, string, string] }[] = [
@@ -26,4 +26,4 @@ export const DEFAULT_CATEGORIES: Omit<Category, 'id'>[] = [
 export const CATEGORY_COLORS = ['#b3261e', '#c2500a', '#8a5a00', '#1c7a4a', '#0f7276', '#1f5fae', '#4b4fb8', '#7a3fb0', '#a8327a', '#4d5a66'];
 export const CATEGORY_ICONS = ['siren', 'fire', 'star', 'warning-diamond', 'book-open', 'note', 'leaf', 'briefcase', 'home', 'heart', 'cart', 'gamepad', 'music', 'money', 'potion', 'zap'];
 export const LEVEL_LABEL = ['', 'Rendah', 'Normal', 'Tinggi', 'Mendesak', 'Darurat'];
-export const AVATAR_COUNT = 6;
+export const AVATAR_COUNT = 8;

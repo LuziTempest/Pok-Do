@@ -5,10 +5,10 @@
 	import { sfx } from '#lib/sfx.ts';
 	import { useApp } from '#lib/store.svelte.ts';
 	import type { Occurrence, Status } from '#lib/types.ts';
-	import Creature from './Creature.svelte';
 	import CategoryBadge from './CategoryBadge.svelte';
 	import Icon from './Icon.svelte';
 	import Modal from './Modal.svelte';
+	import Mon from './Mon.svelte';
 	import StatusBadge from './StatusBadge.svelte';
 
 	let { o, startOpen = false }: { o: Occurrence; startOpen?: boolean } = $props();
@@ -18,7 +18,8 @@
 	let open = $state(startOpen);
 	let asking = $state(false);
 
-	const mon = $derived(app.dex[app.creature(o.todo).row]);
+	const m = $derived(app.mon(o));
+	let excited = $state(false);
 	const solo = $derived(!o.todo.subtasks.length);
 	const late = $derived(Boolean(o.deadlineAt && `${app.now.date}T${app.now.time}` > o.deadlineAt));
 	const when = $derived(o.end !== o.date ? `${fmtRelative(o.date, app.now.date)} sampai ${fmtRelative(o.end, app.now.date)}` : fmtRelative(o.date, app.now.date));
@@ -34,7 +35,7 @@
 	}
 </script>
 
-<article class={[`win card ${o.status}`, { open }]}>
+<article class={[`win card ${o.status}`, { open }]} onpointerenter={() => (excited = true)} onpointerleave={() => (excited = false)}>
 	<div class="top">
 		{#if solo}
 			<input class="check" type="checkbox" checked={o.status === 'done'} aria-label="Tandai {o.todo.title} selesai" onchange={(e) => app.toggle(o, SELF, e.currentTarget.checked)} />
@@ -60,7 +61,7 @@
 		{#if o.todo.repeat}<li><Icon name="repeat" size={18} />{describeRepeat(o.todo.repeat, o.todo.date)}</li>{/if}
 		{#if o.completedAt}<li><Icon name="check-double" size={18} />Selesai {fmtRelative(o.completedAt.slice(0, 10), app.now.date).replace('Hari ini', 'hari ini').replace('Kemarin', 'kemarin')} {o.completedAt.slice(11)}</li>{/if}
 	</ul>
-	<span class="mon"><Creature row={mon.creature.row} grown={mon.grown} size={56} play={o.status === 'progress'} flip /></span>
+	<span class="mon" title={m.mon.nama}><Mon id={m.mon.id} rare={m.rare} size={96} act={o.status === 'missed' ? 'kena' : excited && o.status !== 'cancelled' ? 'serang' : 'diam'} play={o.status !== 'cancelled'} /></span>
 
 	{#if open}
 		<div class="more" {id} transition:slide={{ duration: app.settings.motion ? 140 : 0 }}>
@@ -117,7 +118,7 @@
 	.card { padding: 14px 14px 13px; display: grid; gap: 9px; animation: rise 0.2s steps(4) backwards; }
 	.card.cancelled .title, .struck { text-decoration: line-through; text-decoration-thickness: 2px; color: var(--ink-soft); }
 	.card.done .title { color: var(--ink-soft); }
-	.card { min-height: 148px; align-content: start; }
+	.card { min-height: 166px; align-content: start; }
 	.top { display: flex; align-items: center; gap: 10px; }
 	.count { flex: none; min-width: 46px; padding: 5px 7px 6px; text-align: center; background: var(--ink); color: var(--paper); font-weight: 700; }
 	.done .count { background: var(--st-done); color: var(--st-ink); }
@@ -126,9 +127,10 @@
 	.bar { height: 10px; padding: 2px; background: var(--ink); }
 	.bar i { display: block; height: 100%; background: var(--st-done); transition: width 0.3s steps(8); box-shadow: inset 0 2px 0 rgb(255 255 255 / 0.4); }
 	:global([data-theme='malam']) .bar { background: var(--shade); }
-	.mon { position: absolute; right: 14px; top: 82px; pointer-events: none; }
-	.cancelled .mon, .missed .mon { filter: grayscale(1); opacity: 0.55; }
-	.meta, .info { padding-right: 62px; }
+	.mon { position: absolute; right: 8px; top: 62px; pointer-events: none; }
+	.cancelled .mon, .missed .mon { filter: grayscale(1); opacity: 0.6; }
+	.done .mon::after { content: ''; position: absolute; right: 2px; bottom: 4px; width: 32px; height: 32px; background: url(/nm/item.webp) -224px -64px; image-rendering: pixelated; }
+	.meta, .info { padding-right: 96px; }
 	.meta { display: flex; flex-wrap: wrap; gap: 6px; }
 	ul { list-style: none; margin: 0; padding: 0; }
 	.info { display: flex; flex-wrap: wrap; gap: 3px 14px; color: var(--ink-soft); font-size: 1rem; }

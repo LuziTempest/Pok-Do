@@ -1,12 +1,12 @@
 <script lang="ts">
 	import { page } from '$app/state';
-	import Sprite from '#lib/components/Sprite.svelte';
+	import Mon from '#lib/components/Mon.svelte';
 </script>
 
 <main>
 	<div class="win">
-		<Sprite sheet="dodo" frame={3} size={96} />
-		<h1>{page.status === 404 ? 'Dodo tersesat!' : 'Aduh, ada masalah'}</h1>
+		<Mon id="03-lampuhu" act="kena" size={192} />
+		<h1>{page.status === 404 ? 'Kamu tersesat!' : 'Aduh, ada masalah'}</h1>
 		<p>{page.status === 404 ? 'Halaman ini tidak ditemukan.' : page.error?.message}</p>
 		<a class="btn primary" href="/tugas" data-sveltekit-reload>Kembali ke tugas</a>
 	</div>

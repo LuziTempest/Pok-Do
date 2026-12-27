@@ -31,6 +31,8 @@ export interface Todo {
 	repeat: Repeat | null;
 	/** Daftar jam HH:MM pada hari itu */
 	reminders: string[];
+	/** Makhluk pilihan sendiri, atau null supaya otomatis dari kategori */
+	creature: string | null;
 	createdAt: string;
 }
 
@@ -90,6 +92,10 @@ export interface Settings {
 	transition: 'random' | 'waves' | 'spiral' | 'blinds';
 	/** Tampilkan desa di halaman Tugas */
 	village: boolean;
+	/** Tampilkan penjaga tanggal di kalender */
+	calendarMon: boolean;
+	/** Makhluk yang dipilih untuk tampil di desa; kosong berarti otomatis */
+	team: string[];
 	/** Tampilkan baris pencarian dan saringan */
 	tools: boolean;
 	/** Daftar yang sedang disembunyikan di halaman Tugas */

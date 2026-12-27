@@ -61,6 +61,7 @@ CREATE TABLE IF NOT EXISTS throttles (
 	hits int NOT NULL,
 	reset_at timestamptz NOT NULL
 );
+ALTER TABLE todos ADD COLUMN IF NOT EXISTS creature text;
 CREATE INDEX IF NOT EXISTS sessions_user ON sessions(user_id);
 CREATE INDEX IF NOT EXISTS categories_user ON categories(user_id);
 CREATE INDEX IF NOT EXISTS todos_user ON todos(user_id);
