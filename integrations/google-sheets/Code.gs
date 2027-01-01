@@ -7,7 +7,7 @@
 const SECRET = 'GANTI_DENGAN_KATA_RAHASIA_PANJANG';
 
 /** Alamat PokéDo Anda, dipakai untuk pengingat ke HP. */
-const APP_URL = 'https://pok-do.vercel.app';
+const APP_URL = 'https://poke-do.vercel.app';
 
 const TASKS = 'Tugas';
 const SUMMARY = 'Ringkasan';

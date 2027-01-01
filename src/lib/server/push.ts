@@ -59,7 +59,7 @@ export async function notifyUser(userId: string, message: object) {
 		subs.map(async (s) => {
 			try {
 				await sendNotification({ endpoint: s.endpoint, keys: { p256dh: s.p256dh, auth: s.auth } }, JSON.stringify(message), {
-					vapidDetails: { subject: 'https://pok-do.vercel.app', ...keys }, TTL: 3600, urgency: 'high', timeout: 8000
+					vapidDetails: { subject: 'https://poke-do.vercel.app', ...keys }, TTL: 3600, urgency: 'high', timeout: 8000
 				});
 				sent++;
 			} catch (e) {
