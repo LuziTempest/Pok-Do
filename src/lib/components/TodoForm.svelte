@@ -176,7 +176,7 @@
 					</div>
 				</div>
 			{:else}
-				<p class="muted note">{repeats ? 'Bila tidak selesai di harinya, otomatis menjadi Terlewat.' : 'Tetap muncul di Hari Ini sampai selesai.'}</p>
+				<p class="muted note">Bila tidak selesai di harinya, otomatis menjadi Terlewat saat hari berganti.</p>
 			{/if}
 		</section>
 

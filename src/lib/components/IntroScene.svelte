@@ -6,7 +6,7 @@
 
 	let { instant = false, avatar = 0, onburst, canvas = $bindable() }: { instant?: boolean; avatar?: number; onburst: (x: number, y: number) => void; canvas?: HTMLCanvasElement } = $props();
 
-	const T = { wind: 0.75, release: 1.25, land: 2.05, settle: 2.5, shake1: 2.75, shake2: 3.25, open: 3.7, burst: 4.1 };
+	const T = { wind: 0.15, release: 0.4, land: 0.82, settle: 1.0, shake: 1.02, open: 1.22, burst: 1.4 };
 	const hour = new Date().getHours();
 	const place = hour >= 18 || hour < 5 ? 'malam' : hour >= 16 || hour < 7 ? 'pantai' : 'padang';
 	const mon = SEMUA[Math.floor(Math.random() * SEMUA.length)];
@@ -32,6 +32,8 @@
 		const g = node.getContext('2d')!;
 		let raf = 0, dead = false, W = 0, H = 0, S = 1, ox = 0, oy = 0;
 		const still = matchMedia('(prefers-reduced-motion: reduce)').matches || document.documentElement.dataset.motion === 'off';
+		const hero = () => ORANG[untrack(() => avatar)]?.id ?? 'bima';
+		const asked = new Set<string>();
 		const people = new Map<string, HTMLImageElement>();
 
 		function resize() {
@@ -56,7 +58,7 @@
 
 		Promise.all([
 			load(`/nm/latar/${place}.webp`), load(`/nm/kristal/${ELEMEN[mon.elemen].kristal}.webp`), load(sheetOf(mon.id, rare)), load(`/nm/efek/${mon.elemen.toLowerCase()}.webp`),
-			...ORANG.map(async (o) => people.set(o.id, await load(`/nm/orang/${o.id}.webp`)))
+			load(`/nm/orang/${hero()}.webp`).then((im) => (people.set(hero(), im), im))
 		]).then((all) => {
 			if (dead) return;
 			const [bg, gem, sheet, fx] = all as HTMLImageElement[];
@@ -89,8 +91,13 @@
 				if (place === 'malam' && !still) for (let i = 0; i < 18; i++) { g.fillStyle = `rgb(220 255 140 / ${0.4 + 0.4 * Math.sin(now / 420 + i * 2)})`; g.fillRect((i * 53 + now / 80) % W, oy + 95 + ((i * 37) % 80) + Math.sin(now / 700 + i) * 6, 1.5, 1.5); }
 
 				// karakter, tampak belakang saat melempar
-				const who = people.get(ORANG[untrack(() => avatar)]?.id ?? 'bima')!;
-				const f = t < T.wind ? Math.floor(now / 550) % 2 : t < T.release ? 2 + Math.min(2, Math.floor((t - T.wind) / 0.17)) : t < T.release + 0.6 ? 5 + Math.min(1, Math.floor((t - T.release) / 0.14)) : u > 0 && u < 2.6 ? (Math.floor(now / 260) % 2 ? 7 : 0) : Math.floor(now / 550) % 2;
+				const id = hero();
+				if (!people.has(id) && !asked.has(id)) {
+					asked.add(id);
+					void load(`/nm/orang/${id}.webp`).then((im) => people.set(id, im)).catch(() => {});
+				}
+				const who = people.get(id) ?? [...people.values()][0];
+				const f = t < T.wind ? Math.floor(now / 550) % 2 : t < T.release ? 2 + Math.min(2, Math.floor((t - T.wind) / 0.085)) : t < T.release + 0.6 ? 5 + Math.min(1, Math.floor((t - T.release) / 0.14)) : u > 0 && u < 2.6 ? (Math.floor(now / 260) % 2 ? 7 : 0) : Math.floor(now / 550) % 2;
 				shadow(ox + ME.x, oy + ME.y - 1, 18);
 				g.drawImage(who, f * 96, 96, 96, 96, ox + ME.x - 48, oy + ME.y - 91, 96, 96);
 
@@ -109,9 +116,8 @@
 							const p = (t - T.land) / (T.settle - T.land);
 							ball(Math.floor(p * 8) % 8, tx, ty - Math.sin(p * Math.PI) * 12);
 						} else if (t < T.open) {
-							const at = t > T.shake2 ? T.shake2 : t > T.shake1 ? T.shake1 : 0;
-							const p = at ? (t - at) / 0.32 : 1;
-							if (at) once(`shake${at}`, () => sfx('shake'));
+							const p = Math.min(1, Math.max(0, (t - T.shake) / 0.18));
+							once('shake', () => sfx('shake'));
 							ball(0, tx + (p < 1 ? Math.sin(p * Math.PI * 2) * 3 : 0), ty);
 						} else {
 							once('open', () => sfx('shake'));
@@ -136,9 +142,9 @@
 					if (!still && u < 0.72) g.drawImage(fx, Math.min(7, Math.floor(u / 0.09)) * 64, 0, 64, 64, tx - 56, ty - 92, 112, 112);
 					if (u < 0.45 && !still) { g.fillStyle = `rgb(255 251 232 / ${0.7 - u * 1.55})`; g.fillRect(0, 0, W, H); }
 				}
-				if (t < 0.45) {
+				if (t < 0.16) {
 					g.fillStyle = '#14162a';
-					const k = Math.round((1 - t / 0.45) * (H / 2));
+					const k = Math.round((1 - t / 0.16) * (H / 2));
 					g.fillRect(0, 0, W, k);
 					g.fillRect(0, H - k, W, k);
 				}

@@ -6,6 +6,9 @@
  */
 const SECRET = 'GANTI_DENGAN_KATA_RAHASIA_PANJANG';
 
+/** Alamat PokéDo Anda, dipakai untuk pengingat ke HP. */
+const APP_URL = 'https://pok-do.vercel.app';
+
 const TASKS = 'Tugas';
 const SUMMARY = 'Ringkasan';
 const HEAD = ['Pengguna', 'Tanggal', 'To-do', 'Kategori', 'Status', 'Progres', 'Deadline', 'Selesai pada', 'Subtugas', 'Pengulangan', 'Pengingat', 'Catatan', 'ID', 'ID Pengguna'];
@@ -25,6 +28,7 @@ function doPost(e) {
     const key = 'v_' + data.user.id;
     if (Number(props.getProperty(key) || 0) > data.version) return reply({ ok: true, skipped: true });
 
+    if (typeof data.jadwal === 'string') props.setProperty('jadwal', data.jadwal);
     writeTasks(data);
     writeSummary();
     props.setProperty(key, String(data.version));
@@ -91,4 +95,37 @@ function writeSummary() {
   s.getRange(1, 1, out.length, out[0].length).setValues(out);
   s.getRange(1, 1, 1, out[0].length).setFontWeight('bold').setBackground('#f0a020');
   s.setFrozenRows(1);
+}
+
+// ------------------------------------------------------------ pengingat ke HP
+
+/** Jalankan SATU KALI dari editor: pilih fungsi ini, tekan Run, lalu setujui izinnya. */
+function pasangPengingat() {
+  ScriptApp.getProjectTriggers().forEach(function (t) {
+    if (t.getHandlerFunction() === 'cekPengingat') ScriptApp.deleteTrigger(t);
+  });
+  ScriptApp.newTrigger('cekPengingat').timeBased().everyMinutes(1).create();
+  PropertiesService.getScriptProperties().deleteProperty('cek_terakhir');
+  const hasil = cekPengingat();
+  if (hasil !== 200) throw new Error('PokéDo menjawab ' + hasil + '. Periksa APP_URL dan SECRET.');
+  console.log('Pengingat aktif.');
+}
+
+/** Berjalan tiap menit. PokéDo hanya dipanggil saat ada pengingat, atau tiap 12 jam untuk memperbarui jadwal. */
+function cekPengingat() {
+  const props = PropertiesService.getScriptProperties();
+  const now = Math.floor(Date.now() / 60000);
+  const jadwal = (props.getProperty('jadwal') || '').split(',').filter(String);
+  const due = jadwal.some(function (m) { return parseInt(m, 36) <= now; });
+  const stale = now - Number(props.getProperty('cek_terakhir') || 0) >= 720;
+  if (!due && !stale) return 0;
+  const res = UrlFetchApp.fetch(APP_URL + '/api/pengingat', {
+    method: 'post', contentType: 'application/json', payload: '{}', headers: { 'x-pokedo-secret': SECRET }, muteHttpExceptions: true
+  });
+  const code = res.getResponseCode();
+  if (code === 200) {
+    props.setProperty('jadwal', JSON.parse(res.getContentText()).jadwal || '');
+    props.setProperty('cek_terakhir', String(now));
+  }
+  return code;
 }

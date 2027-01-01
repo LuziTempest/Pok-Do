@@ -1,6 +1,6 @@
 <script lang="ts">
 	import { goto } from '$app/navigation';
-	import { untrack } from 'svelte';
+	import { onMount, untrack } from 'svelte';
 	import { runBattle } from '#lib/battle.svelte.ts';
 	import Item from '#lib/components/Item.svelte';
 	import Mon from '#lib/components/Mon.svelte';
@@ -10,6 +10,7 @@
 	import Person from '#lib/components/Person.svelte';
 	import { AVATAR_COUNT, CATEGORY_COLORS, CATEGORY_ICONS, LEVEL_LABEL, THEMES } from '#lib/defaults.ts';
 	import { elementOf, monFor, ORANG } from '#lib/makhluk.ts';
+	import { push } from '#lib/push.svelte.ts';
 	import { pwa } from '#lib/pwa.svelte.ts';
 	import { SORT_LABEL } from '#lib/engine.ts';
 	import { sfx } from '#lib/sfx.ts';
@@ -76,12 +77,32 @@
 			closeMsg = err instanceof Error ? err.message : 'Gagal menghapus akun.';
 		}
 	}
+	let working = $state(false);
+	onMount(() => void push.check());
 	async function toggleNotify(on: boolean) {
-		if (on) {
-			permission = await Notification.requestPermission();
-			if (permission !== 'granted') return app.toast('Izin notifikasi ditolak browser. Aktifkan lewat ikon gembok di kolom alamat.', 'error');
+		working = true;
+		try {
+			if (on) {
+				permission = await Notification.requestPermission();
+				if (permission !== 'granted') throw new Error('Izin notifikasi ditolak. Aktifkan lewat setelan situs di browser atau setelan aplikasi di HP.');
+				await push.enable();
+			} else await push.disable();
+			await app.saveSettings({ notify: on });
+			// Kirim jadwal pengingat terbaru ke Apps Script.
+			if (app.sheets) void app.sync();
+		} catch (e) {
+			app.fail(e);
+		} finally {
+			working = false;
 		}
-		await app.saveSettings({ notify: on });
+	}
+	async function testNotify() {
+		try {
+			await push.test();
+			app.toast('Notifikasi percobaan dikirim.');
+		} catch (e) {
+			app.fail(e);
+		}
 	}
 	async function sync() {
 		if (await app.sync()) app.toast('Spreadsheet sudah diperbarui.');
@@ -140,9 +161,13 @@
 
 	<section class="win" id="pengingat">
 		<h2><Item id="genta" size={32} />Pengingat</h2>
-		{#if permission === 'unsupported'}<p class="muted">Browser ini tidak mendukung notifikasi. Pengingat tetap muncul di dalam aplikasi.</p>
-		{:else}<label class="switch"><span>Notifikasi perangkat</span><input type="checkbox" checked={app.settings.notify && permission === 'granted'} onchange={async (e) => { const el = e.currentTarget; await toggleNotify(el.checked); el.checked = app.settings.notify && permission === 'granted'; }} /></label>{/if}
-		<p class="muted">Pengingat berbunyi selama PokéDo terbuka di browser, termasuk di tab lain. Bila browser ditutup, pengingat tidak bisa muncul.</p>
+		{#if push.supported}
+			<label class="switch"><span>Notifikasi di perangkat ini</span><input type="checkbox" checked={push.on} disabled={working} onchange={async (e) => { const el = e.currentTarget; await toggleNotify(el.checked); el.checked = push.on; }} /></label>
+			{#if push.on}<div><button class="btn small" onclick={testNotify}><Icon name="bell" size={18} />Kirim percobaan</button></div>{/if}
+			{#if push.scheduler}<p class="muted">Jam pengingat aktif. Notifikasi muncul walau PokéDo ditutup.</p>
+			{:else if push.scheduler === false}<p class="muted">Jam pengingat belum dipasang, jadi pengingat baru muncul saat PokéDo terbuka. Ikuti bagian "Pengingat ke HP" di <strong>integrations/google-sheets/PANDUAN.md</strong>.</p>{/if}
+		{:else if pwa.ios && !pwa.installed}<p>Di iPhone, pasang PokéDo ke layar utama dulu, lalu nyalakan notifikasi dari aplikasinya.</p>
+		{:else}<p class="muted">Browser ini tidak mendukung notifikasi. Pengingat tetap muncul di dalam aplikasi.</p>{/if}
 	</section>
 
 	<section class="win" id="spreadsheet">

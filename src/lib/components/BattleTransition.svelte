@@ -89,18 +89,18 @@
 				});
 
 			sfx('battle');
-			// 1. Dua kedipan lembut (di bawah batas aman 3 kedipan per detik)
-			await animate(760, (p) => {
+			// 1. Satu kedipan lembut
+			await animate(360, (p) => {
 				g.clearRect(0, 0, w, h);
 				if (req.source) g.drawImage(shot, 0, 0);
-				g.globalAlpha = Math.round(Math.abs(Math.sin(p * Math.PI * 2)) * 4) / 4 * 0.7;
-				g.fillStyle = p < 0.5 ? INK : '#fffdf4';
+				g.globalAlpha = Math.round(Math.abs(Math.sin(p * Math.PI)) * 4) / 4 * 0.6;
+				g.fillStyle = '#fffdf4';
 				g.fillRect(0, 0, w, h);
 				g.globalAlpha = 1;
 			});
 			// 2. Glitch: baris bergeser, piksel membesar, blok menutup
 			let tick = 0;
-			await animate(1150, (p) => {
+			await animate(560, (p) => {
 				tick++;
 				g.clearRect(0, 0, w, h);
 				if (req.source) {
@@ -111,7 +111,7 @@
 					tg.drawImage(shot, 0, 0, tiny.width, tiny.height);
 					const band = 2;
 					for (let y = 0; y < h; y += band) {
-						const wave = Math.sin(y * 0.16 + tick * 0.4) * p * 26;
+						const wave = Math.sin(y * 0.16 + tick * 0.7) * p * 26;
 						const dx = Math.round(req.style === 'waves' ? wave * (Math.floor(y / band) % 2 ? 1 : -1) : wave);
 						for (const wrap of [0, -w, w]) g.drawImage(tiny, 0, y / m, tiny.width, band / m, dx + wrap, y, w, band);
 					}
@@ -129,9 +129,9 @@
 			g.fillStyle = INK;
 			g.fillRect(0, 0, w, h);
 			await req.midway();
-			await wait(90);
+			await wait(40);
 			// 3. Halaman baru terbuka
-			await animate(520, (p) => {
+			await animate(300, (p) => {
 				g.clearRect(0, 0, w, h);
 				cover(p * 1.01, true);
 			});

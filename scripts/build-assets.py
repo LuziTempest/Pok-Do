@@ -113,6 +113,12 @@ icon('maskable-192', 192, fit(192, 0.66), BG)
 icon('maskable-512', 512, fit(512, 0.66), BG)
 icon('apple-touch-icon', 180, fit(180, 0.74), BG)
 
+# Siluet putih untuk bilah status Android
+mark = gem.resize((gem.width * 3, gem.height * 3), 0)
+badge = Image.new('RGBA', (96, 96), (255, 255, 255, 0))
+badge.paste((255, 255, 255, 255), ((96 - mark.width) // 2, (96 - mark.height) // 2), mark.getchannel('A'))
+badge.save(os.path.join(OUT, 'badge.png'))
+
 js = lambda v: json.dumps(v, ensure_ascii=False)
 with open(os.path.join(ROOT, 'src', 'lib', 'makhluk-data.ts'), 'w', encoding='utf-8', newline='\n') as f:
     f.write('// Dibuat oleh scripts/build-assets.py dari paket Nusamakhluk.\n')

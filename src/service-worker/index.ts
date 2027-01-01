@@ -15,7 +15,7 @@ const SHELL = '/tugas';
 const APP = ['/tugas', '/kalender', '/makhluk', '/profil', '/pengaturan'];
 const lazy = (path: string) => path.includes('/nm/makhluk/') || path.includes('/nm/langka/');
 /** Daftar dan gambar ikon selalu diambil dari server, supaya pemasangan memakai ikon terbaru. */
-const fresh = (path: string) => path.endsWith('.webmanifest') || /\/(icon-|maskable-|apple-touch-icon)/.test(path);
+const fresh = (path: string) => path.endsWith('.webmanifest') || /\/(icon-|badge|maskable-|apple-touch-icon)/.test(path);
 const files = [...immutable, ...assets].map((f) => new URL(f.path, self.location.origin + '/').pathname).filter((p) => !lazy(p) && !fresh(p));
 
 self.addEventListener('install', (e) => {
@@ -73,7 +73,45 @@ self.addEventListener('fetch', (e) => {
 	}
 });
 
+interface Message {
+	title: string;
+	body: string;
+	tag: string;
+	url: string;
+	todo?: { id: string; occ: string; ids: string[] };
+}
+
+self.addEventListener('push', (e) => {
+	let m: Message = { title: 'PokéDo', body: 'Ada pengingat untukmu.', tag: 'pokedo', url: '/tugas' };
+	try {
+		m = { ...m, ...e.data?.json() };
+	} catch {
+		/* pakai pesan umum */
+	}
+	const options: NotificationOptions & { renotify?: boolean; vibrate?: number[]; actions?: { action: string; title: string }[] } = {
+		body: m.body, tag: m.tag, renotify: true, icon: '/nm/icon-192.png', badge: '/nm/badge.png', vibrate: [180, 90, 180], lang: 'id', data: m,
+		requireInteraction: Boolean(m.todo), actions: m.todo ? [{ action: 'selesai', title: 'Selesai' }, { action: 'buka', title: 'Buka' }] : []
+	};
+	e.waitUntil(self.registration.showNotification(m.title, options));
+});
+
+const two = (n: number) => String(n).padStart(2, '0');
+async function finish(t: NonNullable<Message['todo']>) {
+	const d = new Date();
+	const send = (path: string, method: string, data: unknown) => fetch(path, { method, headers: { 'content-type': 'application/json', accept: 'application/json' }, body: JSON.stringify(data) });
+	const res = await send(`/api/todos/${t.id}/state`, 'PUT', { occ: t.occ, done: t.ids, status: null, completedAt: `${d.getFullYear()}-${two(d.getMonth() + 1)}-${two(d.getDate())}T${two(d.getHours())}:${two(d.getMinutes())}` });
+	if (!res.ok) throw new Error('gagal');
+	for (const c of await self.clients.matchAll({ type: 'window' })) c.postMessage('muat-ulang');
+	await send('/api/sync', 'POST', {}).catch(() => {});
+}
+async function open(url: string) {
+	const [w] = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
+	await (w ? w.focus() : self.clients.openWindow(url));
+}
+
 self.addEventListener('notificationclick', (e) => {
 	e.notification.close();
-	e.waitUntil(self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then(async (list) => void (await (list[0] ? list[0].focus() : self.clients.openWindow('/tugas')))));
+	const m = (e.notification.data ?? {}) as Partial<Message>;
+	// Bila gagal menandai selesai (misalnya offline), buka aplikasinya.
+	e.waitUntil(e.action === 'selesai' && m.todo ? finish(m.todo).catch(() => open('/tugas')) : open(m.url ?? '/tugas'));
 });

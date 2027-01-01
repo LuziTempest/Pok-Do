@@ -43,8 +43,9 @@ Ikuti `integrations/google-sheets/PANDUAN.md`.
 | Deadline lewat dan belum selesai | Terlewat |
 | Dipilih manual | Batal, atau status lain |
 
-- To-do tanpa deadline tetap di Hari Ini sampai selesai.
-- Tugas berulang tanpa deadline menjadi Terlewat setelah harinya lewat.
+- To-do tanpa deadline menjadi Terlewat saat hari berganti. Kalau deadline-nya di hari lain, ia menunggu sampai deadline itu.
+- To-do terlewat bisa dipindahkan ke hari ini lewat tombol di kartunya.
+- Notifikasi pengingat ke HP: lihat bagian akhir `integrations/google-sheets/PANDUAN.md`.
 - Yang selesai hari ini tetap tampil di Hari Ini, lalu pindah ke Sebelumnya besok.
 - Mengubah tugas berulang berlaku mulai hari ini. Riwayatnya tidak ikut berubah.
 

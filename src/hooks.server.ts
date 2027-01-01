@@ -3,7 +3,7 @@ import { readSession } from '#lib/server/auth.ts';
 
 export const handle: Handle = async ({ event, resolve }) => {
 	event.locals.user = await readSession(event.cookies);
-	if (event.url.pathname.startsWith('/api/') && !event.locals.user) {
+	if (event.url.pathname.startsWith('/api/') && event.url.pathname !== '/api/pengingat' && !event.locals.user) {
 		return Response.json({ message: 'Sesi berakhir. Silakan masuk lagi.' }, { status: 401 });
 	}
 	const response = await resolve(event, {

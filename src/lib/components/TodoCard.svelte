@@ -83,7 +83,7 @@
 				<div class="opts">
 					{#each options as s}
 						{const blocked = $derived(late && (s === 'todo' || s === 'progress'))}
-						<button class="chip" style="--c:var(--st-{s});--ct:{s === 'cancelled' ? '#241f33' : 'var(--st-ink)'}" aria-pressed={o.status === s} disabled={blocked} title={blocked ? 'Deadline sudah lewat. Ubah deadline-nya dulu.' : undefined} onclick={() => { if (o.status !== s) { sfx('tap'); void app.setStatus(o, s); } }}>
+						<button class="chip" style="--c:var(--st-{s});--ct:{s === 'cancelled' ? '#241f33' : 'var(--st-ink)'}" aria-pressed={o.status === s} disabled={blocked} title={blocked ? 'Waktunya sudah lewat. Pindahkan ke hari ini dulu.' : undefined} onclick={() => { if (o.status !== s) { sfx('tap'); void app.setStatus(o, s); } }}>
 							<Icon name={STATUS_ICON[s]} size={18} />{STATUS_LABEL[s]}
 						</button>
 					{/each}
@@ -91,6 +91,7 @@
 				<p class="muted hint">Status juga berubah sendiri mengikuti centang dan deadline.</p>
 			</fieldset>
 			<div class="acts">
+				{#if o.status === 'missed' && !o.todo.repeat}<button class="btn small gold" onclick={() => app.moveToday(o)}><Icon name="calendar" size={18} />Pindahkan ke hari ini</button>{/if}
 				<button class="btn small" onclick={() => { sfx('open'); app.editing = { todo: o.todo }; }}><Icon name="pencil" size={18} />Ubah</button>
 				<button class="btn small" onclick={() => (asking = true)}><Icon name="trash" size={18} />Hapus</button>
 			</div>
@@ -145,6 +146,6 @@
 	.opts .chip { padding: 4px 9px; font-size: 1rem; }
 	.opts .chip:disabled { opacity: 0.45; cursor: not-allowed; }
 	.hint { font-size: 0.9375rem; margin-top: 6px; }
-	.acts { display: flex; gap: 8px; }
+	.acts { flex-wrap: wrap; display: flex; gap: 8px; }
 	.ask { display: grid; gap: 11px; }
 </style>

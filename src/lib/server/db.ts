@@ -61,6 +61,16 @@ CREATE TABLE IF NOT EXISTS throttles (
 	hits int NOT NULL,
 	reset_at timestamptz NOT NULL
 );
+CREATE TABLE IF NOT EXISTS app_config (key text PRIMARY KEY, value text NOT NULL);
+CREATE TABLE IF NOT EXISTS push_subs (
+	endpoint text PRIMARY KEY,
+	user_id text NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+	p256dh text NOT NULL,
+	auth text NOT NULL,
+	created_at timestamptz NOT NULL DEFAULT now()
+);
+CREATE TABLE IF NOT EXISTS push_log (key text PRIMARY KEY, created_at timestamptz NOT NULL DEFAULT now());
+CREATE INDEX IF NOT EXISTS push_subs_user ON push_subs(user_id);
 ALTER TABLE todos ADD COLUMN IF NOT EXISTS creature text;
 CREATE INDEX IF NOT EXISTS sessions_user ON sessions(user_id);
 CREATE INDEX IF NOT EXISTS categories_user ON categories(user_id);

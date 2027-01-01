@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { buildOccurrence, expand, mainList, nextOccurrence, occursOn, stateKey } from '../src/lib/engine.ts';
-import { isDate, localNow } from '../src/lib/dates.ts';
+import { remindersOn } from '../src/lib/reminders.ts';
+import { isDate, localNow, zonedMs } from '../src/lib/dates.ts';
 import type { OccState, Repeat, Todo } from '../src/lib/types.ts';
 
 const now = { date: '2026-12-27', time: '10:00' }; // hari Minggu
@@ -38,7 +39,14 @@ describe('status otomatis', () => {
 
 describe('kelompok', () => {
 	const group = (t: Todo, s?: OccState) => buildOccurrence(t, t.date, s, now).group;
-	it('tanpa deadline tetap di hari ini sampai selesai', () => expect(group(todo({ date: '2026-12-20' }))).toBe('today'));
+	it('tanpa deadline: hari berganti langsung terlewat', () => {
+		const t = todo({ date: '2026-12-27' });
+		const at = (date: string, time: string, s?: OccState) => buildOccurrence(t, t.date, s, { date, time });
+		expect(at('2026-12-27', '23:59')).toMatchObject({ status: 'todo', group: 'today' });
+		expect(at('2026-12-28', '00:00')).toMatchObject({ status: 'missed', group: 'prev' });
+		expect(at('2026-12-28', '00:00', st(['x']))).toMatchObject({ status: 'missed', group: 'prev', done: 1 });
+		expect(at('2026-12-28', '00:00', st(['x', 'y', 'z'], { completedAt: '2026-12-27T20:00' }))).toMatchObject({ status: 'done', group: 'prev' });
+	});
 	it('rentang yang masih berjalan ada di hari ini', () => expect(group(todo({ date: '2026-12-25', deadline: { offset: 5, time: '12:00' } }))).toBe('today'));
 	it('terlewat masuk sebelumnya', () => expect(group(todo({ deadline: { offset: 0, time: '09:00' } }))).toBe('prev'));
 	it('selesai hari ini masih tampil, selesai kemarin pindah', () => {
@@ -84,4 +92,13 @@ it('tanggal', () => {
 	expect(isDate('2026-02-30')).toBe(false);
 	expect(isDate('2028-02-29')).toBe(true);
 	expect(localNow('Asia/Jakarta', new Date('2026-12-26T18:02:00Z'))).toEqual({ date: '2026-12-27', time: '01:02' });
+});
+
+it('pengingat hanya untuk yang belum selesai di harinya', () => {
+	const r = todo({ reminders: ['07:00', '20:00'], deadline: { offset: 0, time: '12:00' } });
+	expect(remindersOn([r], {}, '2026-12-27').map((x) => x.time)).toEqual(['07:00']);
+	expect(remindersOn([r], {}, '2026-12-28')).toEqual([]);
+	expect(remindersOn([r], { [stateKey('a', 'single')]: st(['x', 'y', 'z'], { completedAt: '2026-12-27T06:00' }) }, '2026-12-27')).toEqual([]);
+	expect(new Date(zonedMs('2026-12-27', '01:02', 'Asia/Jakarta')).toISOString()).toBe('2026-12-26T18:02:00.000Z');
+	expect(new Date(zonedMs('2026-07-01', '09:00', 'America/New_York')).toISOString()).toBe('2026-07-01T13:00:00.000Z');
 });

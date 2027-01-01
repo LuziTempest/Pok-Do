@@ -3,6 +3,8 @@ import { BY_ID, monFor, RARE_AT, STARTERS, TEAM_MAX, type Makhluk } from './makh
 import { addDays, localNow, type Now } from './dates.ts';
 import { expand, mainList, nextOccurrence, SELF, stateKey, type StateMap } from './engine.ts';
 import { forget, readQueue, savePage, writeData, writeQueue, type AppData } from './offline.ts';
+import { push } from './push.svelte.ts';
+import { remindersOn } from './reminders.ts';
 import { setSound, sfx } from './sfx.ts';
 import type { Category, Manual, OccState, Occurrence, SessionUser, Settings, Status, Todo, TodoInput } from './types.ts';
 
@@ -204,16 +206,22 @@ export class AppStore {
 
 	tick() {
 		const now = localNow();
-		if (now.time !== this.now.time || now.date !== this.now.date) this.now = now;
+		if (now.time !== this.now.time || now.date !== this.now.date) {
+			const newDay = now.date !== this.now.date;
+			const before = newDay ? this.list.filter((o) => o.status === 'missed').length : 0;
+			this.now = now;
+			if (newDay) {
+				const late = this.list.filter((o) => o.status === 'missed').length - before;
+				this.toast(late > 0 ? `Hari berganti. ${late} tugas kemarin masuk ke Terlewat.` : 'Hari baru dimulai!');
+				this.queueSync();
+			}
+		}
 		const stamp = `${now.date}T${now.time}`;
 		if (stamp <= this.#lastCheck) return;
 		const due: Ring[] = [];
-		for (const o of this.list) {
-			if (o.group !== 'today' || (o.status !== 'todo' && o.status !== 'progress')) continue;
-			for (const time of o.todo.reminders) {
-				const at = `${now.date}T${time}`;
-				if (at > this.#lastCheck && at <= stamp) due.push({ o, time });
-			}
+		for (const r of remindersOn(this.todos, this.states, now.date)) {
+			const at = `${now.date}T${r.time}`;
+			if (at > this.#lastCheck && at <= stamp) due.push(r);
 		}
 		for (const s of this.#snoozed.filter((s) => s.at <= stamp)) due.push(s.ring);
 		this.#snoozed = this.#snoozed.filter((s) => s.at > stamp);
@@ -224,7 +232,8 @@ export class AppStore {
 	#notify(r: Ring) {
 		sfx('alarm');
 		this.ring = r;
-		if (this.settings.notify && 'Notification' in window && Notification.permission === 'granted') {
+		// Bila notifikasi dari server aktif, perangkat tidak perlu membuat notifikasi sendiri.
+		if (this.settings.notify && !(push.on && push.scheduler && this.sheets) && 'Notification' in window && Notification.permission === 'granted') {
 			const opts = { body: r.o.total > 1 ? `Progres ${r.o.done}/${r.o.total}. Ayo lanjutkan!` : 'Waktunya dikerjakan!', icon: '/nm/icon-192.png', tag: r.o.key };
 			navigator.serviceWorker?.getRegistration().then((reg) => { if (reg) return reg.showNotification(r.o.todo.title, opts); new Notification(r.o.todo.title, opts); }).catch(() => {});
 		}
@@ -321,6 +330,20 @@ export class AppStore {
 		return this.#setState(o, on ? [...now.filter((x) => x !== id), id] : now.filter((x) => x !== id), null);
 	}
 
+	/** Tugas terlewat dijadwalkan ulang ke hari ini, centangannya tetap. */
+	async moveToday(o: Occurrence) {
+		try {
+			const { id, createdAt: _, ...t } = o.todo;
+			if (this.states[stateKey(id, o.occ)]?.status) await this.#setState(o, o.doneIds, null);
+			const open = t.deadline && t.deadline.time > this.now.time;
+			await this.saveTodo({ ...t, date: this.now.date, deadline: open ? { offset: 0, time: t.deadline!.time } : null }, id);
+			sfx('open');
+			this.toast('Dipindahkan ke hari ini.');
+		} catch (e) {
+			this.fail(e);
+		}
+	}
+
 	setStatus(o: Occurrence, status: Status) {
 		const ids = this.#ids(o);
 		const have = o.doneIds;
@@ -377,6 +400,7 @@ export class AppStore {
 		await this.#queue;
 		if (this.waiting) await this.reconnect();
 		if (this.waiting) throw new Error('Masih ada centangan yang belum terkirim. Sambungkan internet dulu, lalu coba lagi.');
+		await push.disable().catch(() => {});
 		await api('/api/logout', 'POST');
 		await forget(this.user.id);
 	}

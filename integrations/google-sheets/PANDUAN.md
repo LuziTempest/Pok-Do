@@ -21,3 +21,16 @@ Hasil akhirnya dua lembar: **Tugas** (semua to-do beserta status dan progres) da
 "Anyone" diperlukan supaya server PokéDo bisa mengirim data. Tanpa kata rahasia yang cocok, kiriman ditolak. Spreadsheet-nya sendiri tetap privat.
 
 Setelah mengubah `Code.gs`, pilih **Deploy > Manage deployments > Edit > New version** supaya perubahannya berlaku.
+
+## Pengingat ke HP
+
+Supaya notifikasi muncul tepat waktu walau PokéDo ditutup, Apps Script yang sama dipakai sebagai jam pengingat. Spreadsheet harus sudah tersambung lebih dulu.
+
+1. Buka Apps Script, lalu ganti isinya dengan `Code.gs` terbaru. Isi kembali `SECRET` dengan kata rahasia Anda, dan pastikan `APP_URL` benar.
+2. **Deploy > Manage deployments > Edit > Version: New version > Deploy.** URL-nya tidak berubah.
+3. Di bilah atas editor, pilih fungsi **pasangPengingat**, tekan **Run**, lalu setujui izinnya. Cukup sekali.
+4. Di HP, buka PokéDo > **Pengaturan > Pengingat**, nyalakan **Notifikasi di perangkat ini**, lalu tekan **Kirim percobaan**.
+
+Di iPhone, notifikasi hanya tersedia setelah PokéDo dipasang ke layar utama (iOS 16.4 atau lebih baru).
+
+Untuk berhenti: buka **Triggers** (ikon jam) di Apps Script, lalu hapus `cekPengingat`.

@@ -104,7 +104,7 @@
 
 		{#if mode === 'menu'}
 			<div class="bottom">
-				<div class="win talk"><p><TypeText text={greeting} ondone={() => (typed = true)} /></p></div>
+				<div class="win talk"><p><TypeText text={greeting} speed={9} ondone={() => (typed = true)} /></p></div>
 				<nav class={['win choices', { typed }]} aria-label="Pilihan masuk">
 					{#if user}
 						<button class="opt" onclick={enter}>Lanjutkan</button>
@@ -163,16 +163,15 @@
 
 	h1 { display: flex; font-size: clamp(2rem, 9.5vw, 5rem); line-height: 1.2; }
 	h1 span {
-		color: #ffd65a; animation: fly 0.7s cubic-bezier(0.2, 1.3, 0.5, 1) both; animation-delay: calc(var(--i) * 70ms);
+		color: #ffd65a; animation: fly 0.4s cubic-bezier(0.2, 1.3, 0.5, 1) both; animation-delay: calc(var(--i) * 30ms);
 		text-shadow: 0 0.06em 0 #b3661a, 0.05em 0.12em 0 #14162a, -0.05em 0 0 #14162a, 0.05em 0 0 #14162a, 0 -0.05em 0 #14162a, 0 0.12em 0 #14162a, -0.05em 0.12em 0 #14162a, -0.05em -0.05em 0 #14162a, 0.05em -0.05em 0 #14162a;
 	}
 	h1 .alt { color: #7ee8e0; text-shadow: 0 0.06em 0 #0c5a6b, 0.05em 0.12em 0 #14162a, -0.05em 0 0 #14162a, 0.05em 0 0 #14162a, 0 -0.05em 0 #14162a, 0 0.12em 0 #14162a, -0.05em 0.12em 0 #14162a, -0.05em -0.05em 0 #14162a, 0.05em -0.05em 0 #14162a; }
 	@keyframes fly { from { transform: translate(calc(var(--ox) - 50vw + (2.5 - var(--i)) * 1em), calc(var(--oy) - 22vh)) scale(0.05) rotate(-200deg); opacity: 0.4; } }
 
 	.bottom { width: min(860px, 100%); display: flex; align-items: flex-end; gap: 14px; }
-	.talk { flex: 1; min-height: 112px; padding: 20px 22px; font-size: 1.25rem; animation: rise 0.25s steps(4) 0.75s both; }
-	.choices { flex: none; min-width: 210px; padding: 14px; visibility: hidden; }
-	.choices.typed { visibility: visible; animation: rise 0.16s steps(3); }
+	.talk { flex: 1; min-height: 112px; padding: 20px 22px; font-size: 1.25rem; animation: rise 0.16s steps(4) 0.15s both; }
+	.choices { flex: none; min-width: 210px; padding: 14px; animation: rise 0.16s steps(3) 0.2s both; }
 	.opt { display: block; width: 100%; min-height: 46px; padding: 6px 10px 6px 34px; position: relative; text-align: left; font-size: 1.25rem; font-weight: 600; }
 	.opt::before { content: ''; position: absolute; left: 10px; top: 50%; width: 12px; height: 16px; margin-top: -8px; background: var(--ink); clip-path: polygon(0 0, 34% 0, 34% 25%, 67% 25%, 67% 38%, 100% 38%, 100% 62%, 67% 62%, 67% 75%, 34% 75%, 34% 100%, 0 100%); opacity: 0; }
 	.opt:hover::before, .opt:focus-visible::before { opacity: 1; animation: blink 0.8s steps(2) infinite; }

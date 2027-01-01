@@ -87,15 +87,15 @@ export function buildOccurrence(todo: Todo, date: string, state: OccState | unde
 	const total = ids.length;
 	const done = doneIds.length;
 	const end = addDays(date, todo.deadline?.offset ?? 0);
-	// Tugas berulang tanpa deadline berakhir di penghujung harinya sendiri.
-	const deadlineAt = todo.deadline ? `${end}T${todo.deadline.time}` : single ? null : `${date}T23:59`;
+	// Tanpa deadline, tugas berakhir di penghujung harinya: saat hari berganti ia menjadi Terlewat.
+	const deadlineAt = todo.deadline ? `${end}T${todo.deadline.time}` : `${date}T23:59`;
 	const stamp = `${now.date}T${now.time}`;
 	const manual = state?.status ?? null;
 
 	let status: Status;
 	if (manual === 'cancelled' || manual === 'missed' || manual === 'done') status = manual;
 	else if (done === total) status = 'done';
-	else if (deadlineAt && stamp > deadlineAt) status = 'missed';
+	else if (stamp > deadlineAt) status = 'missed';
 	else if (done > 0 || manual === 'progress') status = 'progress';
 	else status = 'todo';
 

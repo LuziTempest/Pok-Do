@@ -1,5 +1,6 @@
 import { SHEETS_WEBHOOK_SECRET, SHEETS_WEBHOOK_URL } from '$app/env/private';
 import { sql } from './db.ts';
+import { upcoming } from './push.ts';
 import { loadAll } from './data.ts';
 import { localNow } from '../dates.ts';
 import { describeRepeat, mainList, stateKey, STATUS_LABEL } from '../engine.ts';
@@ -33,7 +34,7 @@ export async function pushToSheets(user: SessionUser): Promise<{ rows: number; s
 	const res = await fetch(SHEETS_WEBHOOK_URL!, {
 		method: 'POST',
 		headers: { 'Content-Type': 'application/json' },
-		body: JSON.stringify({ secret: SHEETS_WEBHOOK_SECRET, version: at.getTime(), user: { id: user.id, name: safe(user.name), email: user.email }, rows }),
+		body: JSON.stringify({ secret: SHEETS_WEBHOOK_SECRET, version: at.getTime(), user: { id: user.id, name: safe(user.name), email: user.email }, rows, jadwal: await upcoming() }),
 		signal: AbortSignal.timeout(25_000)
 	});
 	const out = await res.text();

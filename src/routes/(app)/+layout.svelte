@@ -12,6 +12,7 @@
 	import StartMenu from '#lib/components/StartMenu.svelte';
 	import TodoForm from '#lib/components/TodoForm.svelte';
 	import { DAY_SHORT, fmtLong, fmtShort, weekday } from '#lib/dates.ts';
+	import { push } from '#lib/push.svelte.ts';
 	import { sfx } from '#lib/sfx.ts';
 	import { AppStore, provideApp } from '#lib/store.svelte.ts';
 
@@ -41,9 +42,15 @@
 		const id = setInterval(() => app.tick(), 5000);
 		untrack(() => {
 			const tz = Intl.DateTimeFormat().resolvedOptions().timeZone;
+			void push.start(app.settings.notify);
 			if (tz && tz !== app.settings.tz) void app.saveSettings({ tz });
 		});
-		return () => clearInterval(id);
+		const fresh = (e: MessageEvent) => e.data === 'muat-ulang' && void app.refresh(true);
+		navigator.serviceWorker?.addEventListener('message', fresh);
+		return () => {
+			clearInterval(id);
+			navigator.serviceWorker?.removeEventListener('message', fresh);
+		};
 	});
 
 	function visible() {

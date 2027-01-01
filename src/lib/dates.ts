@@ -39,6 +39,17 @@ export function localNow(tz?: string, at = new Date()): Now {
 	return { date: `${p.year}-${p.month}-${p.day}`, time: `${p.hour}:${p.minute}` };
 }
 
+/** Waktu setempat di zona tertentu menjadi milidetik sejak 1970 */
+export function zonedMs(date: string, time: string, tz: string) {
+	const want = Date.parse(`${date}T${time}:00Z`);
+	let ms = want;
+	for (let i = 0; i < 2; i++) {
+		const got = localNow(tz, new Date(ms));
+		ms += want - Date.parse(`${got.date}T${got.time}:00Z`);
+	}
+	return ms;
+}
+
 export const fmtLong = (d: string) => `${DAY_NAMES[weekday(d)]}, ${dayOfMonth(d)} ${MONTHS[+d.slice(5, 7) - 1]} ${d.slice(0, 4)}`;
 export const fmtShort = (d: string) => `${dayOfMonth(d)} ${MONTHS_SHORT[+d.slice(5, 7) - 1]}`;
 
